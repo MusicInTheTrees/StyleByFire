@@ -1,0 +1,28 @@
+.tag-editor{min-width:0;margin:0 0 20px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--ui-soft,var(--paper))}
+.tag-editor legend{padding:0 6px;font-weight:600}
+.piece-tags,.tag-library-list{display:flex;flex-wrap:wrap;gap:8px}
+.piece-tags{margin:0 0 14px}
+.piece-tag{display:inline-flex;max-width:100%;border:1px solid var(--accent);border-radius:7px;background:var(--paper);overflow:hidden}
+.piece-tag button,.library-tag{font:inherit;font-size:13px;color:var(--ink);cursor:pointer;overflow-wrap:anywhere;text-align:left}
+.piece-tag button{border:0;background:transparent;padding:9px 12px;min-height:40px}
+.piece-tag .tag-remove{border-left:1px solid var(--line);font-size:21px;min-width:38px;padding:4px 10px;flex-shrink:0}
+.piece-tag.is-editing{outline:2px solid var(--accent);outline-offset:2px}
+.piece-tag button:hover,.library-tag:hover{background:var(--ui-soft)}
+.tag-entry-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.tag-entry-row>[data-tag-action=remove]{grid-column:2}
+.tag-input-wrap{grid-row:span 2;position:relative;align-self:start;min-width:0}
+.tag-input-wrap input{padding-right:40px;width:100%;margin:0}
+.tag-clear{position:absolute;right:3px;top:3px;width:36px;height:40px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:23px;border-radius:4px}
+.tag-clear:hover{color:var(--ink);background:var(--ui-soft)}
+.tag-editor .field-note{font-size:12px;line-height:1.5;margin:10px 0}
+.tag-feedback{font-size:12px;color:var(--accent);margin:8px 0;min-height:0}
+.tag-feedback:empty{display:none}
+.tag-library{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.tag-library summary{cursor:pointer;font-weight:600;padding:6px 0}
+.tag-library-count{font-size:12px;color:var(--muted);font-weight:400}
+.tag-library-search{margin-top:12px!important}
+.tag-library-list{max-height:230px;overflow:auto;padding:3px}
+.library-tag{border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:8px 12px;min-height:40px;max-width:100%}
+.library-tag.is-selected{border-color:var(--accent);color:var(--accent);font-weight:600}
+.tag-editor button:focus-visible,.tag-library summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:500px){.tag-entry-row{grid-template-columns:1fr 1fr}.tag-input-wrap{grid-column:1/-1;grid-row:auto}.tag-entry-row>[data-tag-action=remove]{grid-column:auto}.tag-entry-row .btn{padding:10px 8px}.tag-editor{padding:12px}}

@@ -5,7 +5,8 @@ export function golfControls(rules){
  <label class="check-row"><input type="checkbox" name="golfCollaredTop" ${rules.golfCollaredTop!==false?'checked':''}>Require a collar, polo or mock-neck top</label>
  <label class="check-row"><input type="checkbox" name="golfTailoredBottoms" ${rules.golfTailoredBottoms!==false?'checked':''}>Use tailored bottoms; avoid denim, cargo and gym styles</label>
  <label class="check-row"><input type="checkbox" name="golfAllowTrainers" ${rules.golfAllowTrainers===true?'checked':''}>Allow trainers when my course permits them</label>
- <p class="field-note">Golf shoes are the default. Items must also be marked Suitable for Golf. These checks use names, subcategories and tags. Pinned exceptions remain visible with an explanation.</p></fieldset>`;
+ <label class="check-row"><input type="checkbox" name="golfEnforceLabels" ${rules.golfEnforceLabels===true?'checked':''}>Strict filtering: exclude pieces that fail these label checks</label>
+ <p class="field-note">Your Suitable for Golf selections control which pieces can join an outfit. By default, the checks above provide style notes without excluding your selections. Strict filtering additionally checks names, subcategories and tags. Availability, formality and avoided tags still apply in every mode.</p></fieldset>`;
 }
 
 export function golfGuide(){

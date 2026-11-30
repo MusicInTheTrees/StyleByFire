@@ -20,6 +20,7 @@
 .designer-start-actions .primary{background:#2459a8;color:#fff;border:1px solid #174586;box-shadow:0 4px 12px #183f7330}
 @media(max-width:950px){.designer-intro{align-items:flex-start;flex-direction:column}.designer-start-actions{width:100%}.designer-start-actions .btn{flex:1;justify-content:center}}
 .outfit-workspace-header{margin-bottom:22px}
+.outfit-workspace-header>.btn{margin-left:auto;flex-shrink:0}
 .outfit-workspace>.outfit-actions{justify-content:flex-end;margin-top:18px}
 .outfit-hero{overflow:hidden;border:1px solid #bdcde1;border-radius:14px;background:#f5f8fc;box-shadow:0 12px 28px #203c6510}
 .outfit-hero-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px}

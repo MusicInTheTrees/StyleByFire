@@ -4,7 +4,7 @@ import {outfitCandidateIssues,outfitCandidates,assessOutfit,generateOutfit,DEFAU
 const shoe={id:'shoe',name:'Cognac dress shoes',category:'Shoes',role:'base',subcategory:'Dress shoes / Derbies',modes:['Casual','Work','Business'],tags:['dress shoes'],color:'Brown',pattern:'Solid',formality:3,warmth:0,favorite:false,colorVerified:true};
 test('eligible shoes are included, while Golf and Sport explain missing footwear',()=>{
  for(const mode of ['Casual','Work','Business']){assert.deepEqual(outfitCandidateIssues(shoe,mode,DEFAULT_RULES[mode],DEFAULT_PROFILE),[]);assert(generateOutfit([shoe],mode,DEFAULT_RULES[mode],DEFAULT_PROFILE).items.some(item=>item.id==='shoe'));}
- const golf=outfitCandidateIssues(shoe,'Golf',DEFAULT_RULES.Golf,DEFAULT_PROFILE);assert(golf.some(issue=>issue.includes('Not marked for Golf')));assert(golf.some(issue=>issue.includes('golf footwear')));assert(generateOutfit([shoe],'Golf',DEFAULT_RULES.Golf,DEFAULT_PROFILE).missing.includes('Shoes'));assert(!assessOutfit([shoe],'Golf',DEFAULT_RULES.Golf,DEFAULT_PROFILE).warnings.some(w=>w.includes('these trainers')));
+ const golf=outfitCandidateIssues(shoe,'Golf',DEFAULT_RULES.Golf,DEFAULT_PROFILE);assert(golf.some(issue=>issue.includes('Not marked for Golf')));assert.equal(golf.length,1);assert(generateOutfit([shoe],'Golf',DEFAULT_RULES.Golf,DEFAULT_PROFILE).missing.includes('Shoes'));assert(!assessOutfit([shoe],'Golf',DEFAULT_RULES.Golf,DEFAULT_PROFILE).warnings.some(w=>w.includes('these trainers')));
  assert(outfitCandidateIssues(shoe,'Sport',DEFAULT_RULES.Sport,DEFAULT_PROFILE).some(issue=>issue.includes('Formality')));
 });
 test('shoe explanations agree with candidate exclusions for availability and avoided tags',()=>{
