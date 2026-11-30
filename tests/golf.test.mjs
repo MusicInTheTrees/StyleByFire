@@ -28,18 +28,18 @@ test('Golf makes a complete outfit from marked golf clothing and supports manneq
  const spec=buildPreviewSpec(state,result.items.map(i=>i.id),{mode:'Golf'});assert.equal(spec.mode,'Golf');
 });
 
-test('Golf reports missing footwear instead of filling with dress shoes or unapproved trainers',()=>{
+test('strict Golf filtering reports missing footwear instead of filling with dress shoes or unapproved trainers',()=>{
  const items=pieces().filter(i=>i.id!=='shoes');items.push(item('dress','Shoes','Leather dress shoes'),item('trainer','Shoes','Running shoes'));
- const strict=generate(items);assert.deepEqual(strict.missing,['Shoes']);assert.equal(strict.complete,false);
- assert.ok(strict.warnings.some(s=>s.includes('Add golf shoes')));
- const relaxed=generate(items,{...DEFAULT_RULES.Golf,golfAllowTrainers:true});assert.equal(relaxed.complete,true);assert.ok(relaxed.items.some(i=>i.id==='trainer'));assert.ok(!relaxed.items.some(i=>i.id==='dress'));
+ const strict=generate(items,{...DEFAULT_RULES.Golf,golfEnforceLabels:true});assert.deepEqual(strict.missing,['Shoes']);assert.equal(strict.complete,false);
+ assert.ok(strict.warnings.some(s=>s.includes('Strict Golf label filtering')));
+ const relaxed=generate(items,{...DEFAULT_RULES.Golf,golfEnforceLabels:true,golfAllowTrainers:true});assert.equal(relaxed.complete,true);assert.ok(relaxed.items.some(i=>i.id==='trainer'));assert.ok(!relaxed.items.some(i=>i.id==='dress'));
  assert.ok(relaxed.warnings.some(s=>s.includes('accepts these trainers')));
 });
 
 test('collar and tailored-bottom controls affect suggestions; pinned exceptions remain with warnings',()=>{
  const items=pieces();items[0].name='Crewneck golf top';items[1].name='Cargo shorts';
- assert.deepEqual(generate(items).missing,['Top','Bottom']);
- assert.equal(generate(items,{...DEFAULT_RULES.Golf,golfCollaredTop:false,golfTailoredBottoms:false}).complete,true);
+ assert.deepEqual(generate(items,{...DEFAULT_RULES.Golf,golfEnforceLabels:true}).missing,['Top','Bottom']);
+ assert.equal(generate(items,{...DEFAULT_RULES.Golf,golfEnforceLabels:true,golfCollaredTop:false,golfTailoredBottoms:false}).complete,true);
  const pinned=generate(items,DEFAULT_RULES.Golf,['polo','bottom']);assert.ok(pinned.items.some(i=>i.id==='polo'));assert.ok(pinned.warnings.some(s=>s.includes('collar')));assert.ok(pinned.warnings.some(s=>s.includes('tailored')));
 });
 
@@ -59,5 +59,5 @@ test('initial suitability recognizes polos and practical pieces without promotin
 
 test('Golf controls reject malformed restores and keep custom choices',()=>{
  const state=wardrobe();state.rules.Golf.golfAllowTrainers=true;validateState(state);assert.equal(state.rules.Golf.golfAllowTrainers,true);
- for(const key of ['golfCollaredTop','golfTailoredBottoms','golfAllowTrainers']){const invalid=structuredClone(state);invalid.rules.Golf[key]='false';assert.throws(()=>validateState(invalid),/Invalid Golf/);}
+ for(const key of ['golfCollaredTop','golfTailoredBottoms','golfAllowTrainers','golfEnforceLabels']){const invalid=structuredClone(state);invalid.rules.Golf[key]='false';assert.throws(()=>validateState(invalid),/Invalid Golf/);}
 });

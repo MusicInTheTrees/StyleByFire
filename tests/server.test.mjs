@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {once} from 'node:events';
-import {DEFAULT_ADJUSTMENTS,DEFAULT_PROFILE,DEFAULT_RULES,DEFAULT_SUBCATEGORIES,accessoryType} from '../app/domain.js';
+import {MODES,DEFAULT_ADJUSTMENTS,DEFAULT_PROFILE,DEFAULT_RULES,DEFAULT_SUBCATEGORIES,accessoryType} from '../app/domain.js';
 import {DEMO_CATALOG,demoCacheName} from '../demo.mjs';
 import {defaultWeeklySettings} from '../app/weekly-settings.js';
 import {generateWeeklyPlan} from '../app/weekly-planner.js';
@@ -104,10 +104,21 @@ test('a clean checkout without private seed files can register and use the demo'
  const ownState=await (await request('/api/state',{identity:owner})).json();assert.equal(ownState.items.length,0);assert.equal(ownState.rules.Golf.golfAllowTrainers,false);
  const uploaded=await (await request('/api/images',{identity:owner,method:'POST',body:png})).json();
  ownState.items=[{...fixtureItem(uploaded.src),name:'Navy polo',modes:['Casual','Golf']}];
+ ownState.tagLibrary=['tailored','Warm','FLX'];
  ownState.looks=[{id:'golf-look',name:'Practice round',mode:'Golf',itemIds:['fixture']}];ownState.rules.Golf.golfAllowTrainers=true;
  const settings=defaultWeeklySettings();ownState.weeklyPlanner={version:1,settings,plan:generateWeeklyPlan(ownState,settings,12)};
  assert.equal((await request('/api/state',{identity:owner,method:'PUT',json:ownState})).status,200);
  const golfSaved=await (await request('/api/state',{identity:owner})).json();assert.deepEqual(golfSaved,ownState);
+ // Check each occasion on its own, all together, and all unchecked through disk persistence.
+ for(const modes of [...MODES.map(mode=>[mode]),MODES,[]]){
+  const edited=structuredClone(ownState);edited.items[0].modes=[...modes];edited.items[0].tags=['derby','smart casual','personal-choice'];
+  edited.rules.Golf.golfEnforceLabels=true;
+  assert.equal((await request('/api/state',{identity:owner,method:'PUT',json:edited})).status,200);
+  const saved=await (await request('/api/state',{identity:owner})).json();
+  assert.deepEqual(saved.items[0].modes,modes);assert.deepEqual(saved.items[0].tags,edited.items[0].tags);
+  assert.deepEqual(saved.tagLibrary,['tailored','Warm','FLX']);
+  assert.equal(saved.rules.Golf.golfEnforceLabels,true);
+ }
  const oldBackup=structuredClone(ownState);delete oldBackup.rules.Golf;oldBackup.items[0].modes=['Casual'];
  assert.equal((await request('/api/state',{identity:owner,method:'PUT',json:oldBackup})).status,200);
  const upgraded=await (await request('/api/state',{identity:owner})).json();assert.ok(upgraded.items[0].modes.includes('Golf'));assert.equal(upgraded.items[0].stylistNotes,ownState.items[0].stylistNotes);assert.equal(upgraded.rules.Golf.golfAllowTrainers,false);

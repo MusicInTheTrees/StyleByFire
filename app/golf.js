@@ -1,6 +1,6 @@
 export const DEFAULT_GOLF_RULES = {
  minFormality:1,maxFormality:3,maxPatterns:1,maxColors:3,requireSocks:true,includeLayer:false,includeAccessory:true,
- golfCollaredTop:true,golfTailoredBottoms:true,golfAllowTrainers:false,
+ golfCollaredTop:true,golfTailoredBottoms:true,golfAllowTrainers:false,golfEnforceLabels:false,
  note:'Start with a polo or accepted golf top, tailored trousers, shorts, skort or golf dress, and golf shoes. Check the course policy on collars, tucking, hem length and spikes. Choose fabrics that let you swing comfortably.'
 };
 
@@ -37,7 +37,7 @@ export function golfConflicts(item,rules){
  const issues=[];
  if(item.category==='Top'&&item.role!=='outerwear'&&rules.golfCollaredTop!==false&&!collar(item))issues.push('needs a polo, collar or mock-neck label under your Golf top rule');
  if(item.category==='Bottom'&&rules.golfTailoredBottoms!==false&&!tailored(item))issues.push('does not match your tailored Golf bottoms rule');
- if(item.category==='Shoes'&&!(golfShoes(item)||(rules.golfAllowTrainers===true&&trainers(item))))issues.push(rules.golfAllowTrainers?'needs golf-shoe or trainer labels; confirm course approval and grip':'is not labeled as golf footwear; add golf shoes or allow course-approved trainers');
+ if(item.category==='Shoes'&&!(golfShoes(item)||(rules.golfAllowTrainers===true&&trainers(item))))issues.push('has no recognized golf-footwear label in its name, subcategory or tags; confirm course approval and grip');
  return issues;
 }
 

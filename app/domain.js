@@ -91,7 +91,7 @@ export function assessOutfit(items, mode, rules, profile) {
   if(mode==='Golf'){
     warnings.push('Check your course dress code, including shirt tucking, hem length and permitted spikes. Confirm stretch, breathability and walking comfort against the garments.');
     for(const item of items)for(const issue of golfConflicts(item,rules))warnings.push(`${item.name} ${issue}.`);
-    if(missing.includes('Shoes'))warnings.push(rules.golfAllowTrainers?'Add golf shoes or trainers approved by your course; dress shoes do not fill this gap.':'Add golf shoes, or allow course-approved trainers in the Golf playbook; dress shoes do not fill this gap.');
+    if(missing.includes('Shoes'))warnings.push(rules.golfEnforceLabels===true?'Strict Golf label filtering is on. Review footwear labels or turn it off in the Style playbook to use your Suitable for selections.':'Mark a ready pair of shoes Suitable for Golf and check your formality range and avoided tags.');
     else if(items.some(i=>i.category==='Shoes'&&golfConflicts(i,rules).length===0&&!/\bgolf\b/i.test([i.name,i.subcategory,...i.tags].join(' '))))warnings.push('Confirm that your course accepts these trainers and that their soles provide suitable grip.');
   }
   for(const type of ['tie','belt','glasses','watch']) {
@@ -116,7 +116,8 @@ export function outfitCandidateIssues(item,mode,rules,profile){
  if(!item.modes.includes(mode))issues.push(`Not marked for ${mode}`);
  if(item.formality<rules.minFormality||item.formality>rules.maxFormality)issues.push(`Formality ${item.formality} is outside your ${rules.minFormality}–${rules.maxFormality} range`);
  if(item.tags.some(t=>excluded.includes(t.toLowerCase())))issues.push('Matches a tag you avoid');
- if(mode==='Golf')issues.push(...golfConflicts(item,rules));
+ // Suitability is explicit user input. Label heuristics are advisory unless opted in.
+ if(mode==='Golf'&&rules.golfEnforceLabels===true)issues.push(...golfConflicts(item,rules).map(issue=>'Strict Golf label rule: '+issue));
  return issues;
 }
 export function outfitCandidates(allItems,mode,rules,profile){
@@ -159,6 +160,7 @@ export function generateOutfit(allItems, mode, rules, profile, lockedIds=[], see
 }
 export function validateState(state) {
   if(!state||state.version!==1||!Array.isArray(state.items)||!Array.isArray(state.looks)||!state.profile||!state.rules||!Array.isArray(state.subcategories)) throw Error('This is not a valid StyleByFire wardrobe.');
+  if(state.tagLibrary!==undefined&&(!Array.isArray(state.tagLibrary)||state.tagLibrary.length>10000||!state.tagLibrary.every(tag=>typeof tag==='string'&&tag.trim().length>0)))throw Error('Invalid wardrobe tag library.');
   if(state.categorySetup!==undefined&&(!state.categorySetup||typeof state.categorySetup!=='object'||Array.isArray(state.categorySetup)||state.categorySetup.version!==1||!['dismissed','installed'].includes(state.categorySetup.status)))throw Error('Invalid category setup preference.');
   // Upgrade old accounts and JSON backups once. Later manual suitability edits stay authoritative.
   if(!Object.hasOwn(state.rules,'Golf')){
@@ -195,7 +197,7 @@ export function validateState(state) {
   if(p.ignoreSockPatterns!==undefined&&typeof p.ignoreSockPatterns!=='boolean')throw Error('Invalid sock pattern preference.');
   if(typeof p.name!=='string'||!['balanced','tonal','expressive'].includes(p.palette)||!['either','dress','separates'].includes(p.silhouette)||!Array.isArray(p.preferredTags)||!Array.isArray(p.avoidTags)||![...p.preferredTags,...p.avoidTags].every(t=>typeof t==='string')||typeof p.notes!=='string'||!Number.isFinite(p.favoriteBias)||p.favoriteBias<0||p.favoriteBias>10||!Number.isFinite(p.adventure)||p.adventure<0||p.adventure>10||!Number.isFinite(p.warmth)||p.warmth<0||p.warmth>2)throw Error('Invalid stylist preferences.');
   for(const mode of MODES){const r=state.rules[mode]; if(!r||![r.minFormality,r.maxFormality,r.maxPatterns,r.maxColors].every(Number.isInteger)||r.minFormality<1||r.maxFormality>5||r.minFormality>r.maxFormality||r.maxPatterns<0||r.maxPatterns>8||r.maxColors<1||r.maxColors>8||!['requireSocks','includeLayer','includeAccessory'].every(k=>typeof r[k]==='boolean')||typeof r.note!=='string')throw Error('Invalid style guidelines.');}
-  for(const key of ['golfCollaredTop','golfTailoredBottoms','golfAllowTrainers'])if(state.rules.Golf[key]!==undefined&&typeof state.rules.Golf[key]!=='boolean')throw Error('Invalid Golf guidelines.');
+  for(const key of ['golfCollaredTop','golfTailoredBottoms','golfAllowTrainers','golfEnforceLabels'])if(state.rules.Golf[key]!==undefined&&typeof state.rules.Golf[key]!=='boolean')throw Error('Invalid Golf guidelines.');
   if(state.reference&&!validSource(state.reference))throw Error('Invalid background reference.');
   if(state.inventoryPaths!==undefined&&(!Array.isArray(state.inventoryPaths)||!state.inventoryPaths.every(p=>typeof p==='string')))throw Error('Invalid inventory history.');
   return state;

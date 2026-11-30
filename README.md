@@ -235,7 +235,7 @@ Business starts as business casual. A completed outfit means its essential slots
 
 ### Golf looks
 
-Golf prefers polos with tailored bottoms and requires golf footwear by default. Its Style playbook adds adjustable collar, tailored-bottom and trainer controls. Names, subcategories and tags determine these checks; items must also have **Suitable for → Golf** selected. Pinned exceptions remain in the outfit with explanations. Missing golf footwear stays a visible gap, rather than being filled with dress shoes. Pattern limits, custom neutral colors, availability, saved looks and mannequin previews work with Golf too.
+Golf uses your **Suitable for → Golf** selections, just as the other occasions use theirs. Collar, tailored-bottom and footwear label checks provide style notes by default; they do not silently exclude selected pieces. Enable **Strict filtering** in the Golf Style playbook if you want these name, subcategory and tag checks to exclude pieces as well. Availability, formality and avoided tags still apply in every occasion. Check course approval and grip for footwear; marking a piece suitable is your styling choice, not a guarantee of course approval. Pattern limits, custom neutral colors, saved looks, the weekly planner and mannequin previews work with Golf too.
 
 Older accounts and backups gain Golf defaults and initial suitability labels for recognizable polos, tailored bottoms and practical accessories. Existing notes, corrected colors, photos, saved looks and other occasion rules are preserved. Once Golf is present, manual suitability and guideline edits remain authoritative. New folder imports and demo pieces receive the same initial labels.
 
@@ -323,6 +323,10 @@ The category tree includes **Bottom / Pants / Work / Utility** and **Pants / Spo
 ## Wardrobe cleanup
 
 Select pieces using the checkbox on each wardrobe photo, or filter the collection and choose **Select visible**. Selection persists across filters; the selected-piece list includes hidden selections. **Edit selected** supports bulk primary/secondary colors, patterns, verification, formality, warmth, favorites, subcategories, and suitable occasions. Unchanged fields keep their existing values.
+
+In a clothing piece’s details, **Tags** are clickable labels. Click a label to edit it, then choose **Update tag**. Its **×** removes it from that piece and leaves its name in the edit box for reuse; **Remove tag** does the same for the selected label. The text box’s **×** only clears the text. Type a new label and choose **Save tag** (or press Enter). **Existing tags** expands a searchable library collected from your wardrobe; choosing one adds it to the piece and opens it for editing. Capitalization and extra spaces do not create duplicate labels.
+
+Choose **Save piece** to keep the changes and new library entries. Closing the dialog discards its unsaved changes. The library belongs to your account, survives reloads and backups, and retains labels after they are removed from a piece. Renaming a tag on one piece does not rename it on other clothing.
 
 - Add or remove tags across selected pieces, matching tags without case sensitivity.
 - Append personal notes or styling corrections without replacing existing notes.
