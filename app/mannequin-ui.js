@@ -81,6 +81,9 @@ export async function openMannequin({state,itemIds,mode,api,openModal,modalHead,
  }
  if(!current(s))return;
  s.loading=false;s.message=warnings.join(' ');render(s);
+ // Opening an unfinished preview is the request to prepare its Codex handoff.
+ // Viewing a finished image must not create or copy a new generation request.
+ if(s.selected?.status!=='complete')await run(s,()=>prepare(s));
 }
 
 function request(s,url,options={}){return s.api(url,{...options,accountId:s.accountId,signal:s.controller.signal});}
@@ -104,7 +107,8 @@ async function prepare(s){
   if(!current(s))return;s.selected=detail;updateHistory(s,detail);
  }
  if(s.provider==='assisted'){
-  s.message='Your request is ready. Copy the message below into this Codex chat, then refresh after the image is saved.';
+  render(s);
+  await copyRequest(s);
   return;
  }
  const provider=s.providers.find(p=>p.id===s.provider);
@@ -141,13 +145,15 @@ async function upload(s,file){
 
 async function copyRequest(s){
  if(!s.selected)return;
- const input=s.dialog.querySelector('#mannequin-request-message');
  try{
   if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');
   await navigator.clipboard.writeText(requestMessage(s));
   if(current(s)){s.message='Copied. Paste this message into your Codex chat.';render(s);}
  }catch{
-  if(current(s)){input?.focus();input?.select();const status=s.dialog.querySelector('.mannequin-status');if(status)status.textContent='Select and copy the message, then paste it into your Codex chat.';}
+  if(current(s)){
+   s.message='Your request is ready, but automatic copying was blocked. Use Copy request message, or select and copy the text below.';
+   render(s);s.dialog.querySelector('#mannequin-request-message')?.focus();s.dialog.querySelector('#mannequin-request-message')?.select();
+  }
  }
 }
 

@@ -10,6 +10,8 @@ html[data-theme] .sidebar-label,html[data-theme] .sidebar-bottom p,html[data-the
 html[data-theme] .nav-item{color:var(--ui-sidebar-muted)}
 html[data-theme] .nav-item:hover,html[data-theme] .nav-item.active{background:var(--ui-sidebar-active);color:var(--ui-sidebar-text)}
 html[data-theme] .nav-item small{background:var(--ui-sidebar-active);color:var(--ui-sidebar-text)}
+.nav-divider{display:block;flex-shrink:0;height:1px;margin:12px 14px;background:linear-gradient(90deg,transparent,var(--ui-sidebar-muted,#9cafc7),transparent);opacity:.55}
+@media(max-width:700px){.nav-divider{width:1px;height:32px;margin:0 4px;align-self:center;background:linear-gradient(180deg,transparent,var(--ui-sidebar-muted,#9cafc7),transparent)}}
 html[data-theme] .sidebar-bottom .sidebar-settings{background:var(--ui-sidebar-active);border-color:var(--ui-sidebar-muted);color:var(--ui-sidebar-text)}
 html[data-theme] .sidebar-bottom .sidebar-settings:hover{background:var(--ui-sidebar)}
 html[data-theme] .topbar,html[data-theme] .page-heading,html[data-theme] .collection-header,html[data-theme] .designer-main>.section-top,html[data-theme] .filterbar,html[data-theme] .category-tabs,html[data-theme] .item-card .item-info,html[data-theme] .collection-note,html[data-theme] footer{background:color-mix(in srgb,var(--paper) 94%,transparent);border-color:var(--line);color:var(--ink)}
