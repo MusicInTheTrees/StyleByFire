@@ -87,6 +87,32 @@ test('modified mannequin references and results fail verification before use',as
  }
 });
 
+test('two belts cannot create a request or add an image to a legacy request',async t=>{
+ const {request,register,data}=await serverFixture(t,{fakeProvider:true}),identity=await register('belt.owner');
+ const {src}=await (await request('/api/images',{identity,method:'POST',body:png})).json();
+ const state=wardrobe();
+ state.items.push(item('woven','Accessories',{subcategory:'Belts'}),item('black belt','Accessories'));
+ for(const piece of state.items)piece.src=src;
+ assert.equal((await request('/api/state',{identity,method:'PUT',json:state})).status,200);
+ const create=itemIds=>request('/api/mannequin',{identity,method:'POST',json:{itemIds}});
+ const invalid=await create(state.items.map(i=>i.id));
+ assert.equal(invalid.status,400);assert.match((await invalid.json()).error,/only one belt/);
+ assert.deepEqual((await (await request('/api/mannequin',{identity})).json()).previews,[]);
+ const valid=await create(['shirt','pants','woven','tie']);
+ assert.equal(valid.status,201);
+ const {id}=await valid.json(),route='/api/mannequin/'+id;
+ const file=path.join(data,'accounts',identity.user.id,'mannequin',id,'request.json');
+ const record=JSON.parse(await readFile(file,'utf8'));
+ Object.assign(record.spec.items.find(i=>i.id==='tie'),{id:'black belt',name:'black belt',accessoryType:'belt'});
+ await writeFile(file,JSON.stringify(record));
+ for(const [endpoint,options] of [['/generate',{json:{provider:'openai'}}],['/image',{body:png}]]){
+  const response=await request(route+endpoint,{identity,method:'POST',...options});
+  assert.equal(response.status,400);assert.match((await response.json()).error,/only one belt/);
+ }
+ assert.equal((await (await request('/api/mannequin/providers',{identity})).json()).calls,0);
+ assert.equal((await (await request(route,{identity})).json()).status,'prepared');
+});
+
 test('mannequin HTTP routes authenticate snapshots and images and survive wardrobe edits',async t=>{
  const {request,register,dir}=await serverFixture(t,{external:true}),owner=await register('preview.owner'),other=await register('preview.other');
  assert.equal((await request('/api/mannequin')).status,401);assert.equal((await request('/api/mannequin',{headers:{Cookie:owner.cookie}})).status,409);

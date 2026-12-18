@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DEFAULT_PROFILE,DEFAULT_RULES,DEFAULT_ADJUSTMENTS} from '../app/domain.js';
 import {buildPreviewSpec} from '../app/mannequin.js';
-import {toggleOutfitPiece,manualOutfit,restoreOutfitDraft,previewMatchesOutfit} from '../app/outfit-builder.js';
+import {toggleOutfitPiece,toggleOutfitPin,manualOutfit,restoreOutfitDraft,previewMatchesOutfit} from '../app/outfit-builder.js';
 import {createOutfitPreview} from '../app/outfit-preview.js';
 
 const piece=(id,category,extra={})=>({id,name:id,category,role:'base',color:'Black',colorVerified:true,pattern:'Solid',formality:2,warmth:1,tags:[],modes:['Business'],favorite:false,subcategory:'',src:`/media/seed-${id}.jpg`,adjustments:structuredClone(DEFAULT_ADJUSTMENTS),...extra});
@@ -14,6 +14,24 @@ test('manual replacement keeps layers and accessories and toggles a selection of
  assert.equal(state.items.length,5);
  assert.equal(toggleOutfitPiece(next,shirt).length,4);
  assert.equal(toggleOutfitPiece(next,piece('watch','Accessories')).length,6);
+});
+test('choosing or pinning another belt swaps only the belt, even at the piece limit',()=>{
+ const state=wardrobe(),replacement=piece('woven','Accessories',{subcategory:'Belts'});
+ const full=[...state.items,...Array.from({length:15},(_,i)=>piece('ring-'+i,'Accessories'))];
+ const selected=toggleOutfitPiece(full,replacement);
+ assert.equal(selected.length,20);
+ assert.deepEqual(toggleOutfitPiece(selected,replacement),full.filter(item=>item.id!=='belt'));
+ const wardrobeItems=[...state.items,replacement];
+ const pins=toggleOutfitPin(['tie','belt','shirt'],replacement,wardrobeItems);
+ assert.deepEqual(pins,['tie','shirt','woven']);
+ assert.deepEqual(toggleOutfitPin(pins,replacement,wardrobeItems),['tie','shirt']);
+});
+test('older drafts keep the last selected belt and the last pinned belt independently',()=>{
+ const state=wardrobe();state.items.push(piece('woven','Accessories',{tags:['belt']}));
+ const draft=restoreOutfitDraft({mode:'Business',itemIds:['belt','tie','woven'],locked:['woven','tie','belt']},state);
+ assert.deepEqual(draft.items.map(i=>i.id),['tie','woven']);
+ assert.deepEqual(draft.locked,['tie','belt']);
+ assert.match(manualOutfit(state.items,'Business',state).errors.join(' '),/only one belt/);
 });
 test('dress replaces separates but preserves leggings and outerwear; separates replace dress',()=>{
  const state=wardrobe(),leggings=piece('leggings','Bottom',{role:'leggings'}),dress=piece('dress','Top',{role:'dress'});

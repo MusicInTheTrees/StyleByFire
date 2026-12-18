@@ -10,7 +10,7 @@ import {validateState} from './app/domain.js';
 import {refreshInventory} from './inventory.mjs';
 import {LocalAccounts,atomicJSON} from './accounts.mjs';
 import {previewWebsiteImport,imageExtension as imageType} from './web-import.mjs';
-import {listPreviews,getPreview,createPreview,completePreview,previewImage} from './mannequin-store.mjs';
+import {listPreviews,getPreview,getPreviewForGeneration,createPreview,completePreview,previewImage} from './mannequin-store.mjs';
 import {providerStatus,generatePreview} from './mannequin-providers.mjs';
 
 const root=path.dirname(fileURLToPath(import.meta.url));
@@ -59,7 +59,7 @@ async function generateMannequin(user,id,provider){
  if(existing){if(existing.provider!==provider)throw Object.assign(Error('This preview is already being generated with another provider.'),{status:423});return existing.promise;}
  const promise=(async()=>{
   // Read after earlier image writes so a finishing upload cannot bypass the version preflight.
-  const accountFolder=accounts.userFolder(user),preview=await queued(()=>getPreview(accountFolder,id));
+  const accountFolder=accounts.userFolder(user),preview=await queued(()=>getPreviewForGeneration(accountFolder,id));
   if(preview.imageVersions>=10)throw Object.assign(Error('This preview already has 10 saved image versions.'),{status:400});
   const references=await Promise.all(preview.references.map((_,index)=>previewImage(accountFolder,id,index,{imageFolder:accounts.mediaFolder(user)})));
   const generated=await generatePreview({provider,prompt:preview.prompt,references});

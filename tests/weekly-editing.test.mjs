@@ -22,6 +22,17 @@ const assertLimits=(state,plan)=>{for(const entry of weeklyPlanDetails(state,pla
 const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const helpers={escape,photo:()=>'<img alt="fixture">',icon:()=>'',modalHead:(_,title)=>`<h2>${title}</h2>`};
 
+test('weekly edits replace the existing belt and reject conflicting day saves',()=>{
+  const state=fixture(),plan=state.weeklyPlanner.plan,day=plan.days[0];
+  const replacement=piece('woven','Accessories',{subcategory:'Belts'});
+  state.items.push(replacement);
+  const original=pieces(state,day);
+  assert.ok(original.some(item=>item.id==='belt'));
+  const next=changeWeeklySelection(original,replacement);
+  assert.deepEqual(next,[...original.filter(item=>item.id!=='belt'),replacement]);
+  assert.throws(()=>replaceWeeklyDay(state,plan,day.id,[...day.itemIds,replacement.id]),/only one belt/);
+});
+
 test('locked Friday resources are reserved before Monday and never counted twice',()=>{
   const state=fixture();state.weeklyPlanner=setWeeklyDayLock(state.weeklyPlanner,'friday',true);
   const friday=structuredClone(state.weeklyPlanner.plan.days[4]);

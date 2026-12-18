@@ -22,6 +22,14 @@ test('dress conflicts with pinned separate top or bottom',()=>{for(const categor
 test('dress supports leggings and outer layer; accessories can be multiple',()=>{const items=[make('dress','Top',{role:'dress'}),make('tights','Bottom',{role:'leggings'}),make('coat','Top',{role:'outerwear'}),make('ring','Accessories'),make('watch','Accessories'),make('shoes','Shoes')];assert.deepEqual(validateLocks(items),[]);assert.equal(run(items,items.map(i=>i.id)).complete,true);});
 test('leggings alone can fill bottom slot',()=>{const items=[make('shirt','Top'),make('leggings','Bottom',{role:'leggings'}),make('shoes','Shoes')];assert.equal(run(items).complete,true);});
 test('duplicate pinned base tops are rejected',()=>assert.ok(validateLocks([make('a','Top'),make('b','Top')]).length));
+test('the stylist keeps a pinned belt, rejects conflicting pins and ignores belt descriptions on clothing',()=>{
+ const items=[...base(),make('woven','Accessories',{subcategory:'Belts'}),make('leather belt','Accessories'),make('ring','Accessories')];
+ items[1].name='Trousers with belt loops';
+ const result=run(items,['woven','ring']);
+ assert.deepEqual(result.errors,[]);
+ assert.deepEqual(result.items.filter(i=>accessoryType(i)==='belt').map(i=>i.id),['woven']);
+ assert.deepEqual(run(items,['woven','leather belt']).errors,['Choose only one belt per outfit.']);
+});
 test('ties remain Accessories and can be pinned alongside belts and watches',()=>{assert.ok(DEFAULT_SUBCATEGORIES.some(s=>s.category==='Accessories'&&s.path==='Ties / Neckties'));const accessories=[make('tie','Accessories',{subcategory:'Ties / Neckties'}),make('belt','Accessories',{subcategory:'Belts'}),make('watch','Accessories',{subcategory:'Watches'})];const result=run([...base(),...accessories],accessories.map(i=>i.id));assert.equal(result.complete,true);assert.deepEqual(result.errors,[]);for(const piece of accessories)assert.ok(result.items.some(i=>i.id===piece.id));});
 
 const accessoryPaths={tie:'Ties / Neckties',belt:'Belts',glasses:'Glasses',earrings:'Jewelry / Earrings',necklace:'Jewelry / Necklaces',brooch:'Jewelry / Brooches',watch:'Watches',wristband:'Wristbands',ring:'Jewelry / Rings',wallet:'Wallets',scarf:'Scarves'};

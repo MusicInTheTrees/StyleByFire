@@ -31,6 +31,17 @@ test('dress and leggings coverage works; incomplete or conflicting outfit slots 
  for(const availability of ['laundry','repair','archived']){state.items[0].availability=availability;assert.throws(()=>buildPreviewSpec(state,['shirt','pants']),/ready to wear/);}
 });
 
+test('mannequin specs and prompts allow a single belt alongside other accessories',()=>{
+ const state=wardrobe();
+ state.items.push(item('woven','Accessories',{subcategory:'Belts'}),item('leather','Accessories',{tags:['belt']}));
+ const ids=['shirt','pants','woven','watch','tie'];
+ const spec=buildPreviewSpec(state,ids);
+ assert.match(buildMannequinPrompt(spec),/exactly one belt/);
+ assert.throws(()=>buildPreviewSpec(state,[...ids,'leather']),/only one belt/);
+ spec.items.push({...spec.items.find(i=>i.id==='woven'),id:'leather'});
+ assert.throws(()=>buildMannequinPrompt(spec),/only one belt/);
+});
+
 test('preview options are constrained and defaults stay stable',()=>{
  const state=wardrobe();const spec=buildPreviewSpec(state,['shirt','pants']);assert.equal(spec.mode,'Casual');assert.equal(spec.pose,'front');assert.equal(spec.bodyShape,'straight');
  for(const bodyShape of BODY_SHAPES)assert.equal(buildPreviewSpec(state,['shirt','pants'],{bodyShape}).bodyShape,bodyShape);

@@ -1,5 +1,5 @@
 import {zoomablePreview} from './preview-zoom.js';
-import {BODY_SHAPES,buildPreviewSpec,previewKey} from './mannequin.js';
+import {BODY_SHAPES,buildPreviewSpec,previewKey,previewBeltError} from './mannequin.js';
 
 let active=null,epoch=0;
 const shapeLabels={straight:'Straight',broad:'Broad',curved:'Curved'};
@@ -179,6 +179,7 @@ async function downloadPNG(s){
 function render(s){
  if(active!==s||s.epoch!==epoch)return;
  const e=s.escape,detail=s.selected,disabled=s.busy||s.loading?' disabled':'',complete=detail?.status==='complete';
+ const beltError=detail?previewBeltError(detail.spec):'';
  const provider=s.providers.find(p=>p.id===s.provider),references=detail?.references||s.initialSpec.items;
  const title=detail?`${detail.mode} · ${shapeLabels[detail.bodyShape]} mannequin`:`${s.mode} · ${shapeLabels[s.bodyShape]} mannequin`;
  const wasFocused=s.dialog?.contains(document.activeElement)?document.activeElement.id:null;
@@ -193,13 +194,14 @@ function render(s){
    <section class="mannequin-result" aria-label="Mannequin image">
     <div class="mannequin-result-heading"><div><span class="mannequin-kicker">${s.viewingHistory?'Saved outfit snapshot':'Outfit preview'}</span><h3>${e(title)}</h3></div>${complete?'<span class="mannequin-badge">Ready</span>':''}</div>
     <div class="mannequin-stage${complete?' has-image':''}">
-     ${complete?zoomablePreview(imageURL(detail),title+". Selected pieces: "+detail.spec.items.map(item=>item.name).join(", "),e):`<div class="mannequin-empty"><span class="mannequin-empty-mark" aria-hidden="true">01 — ${String(references.length).padStart(2,'0')}</span><h3>Your pieces.<br>One complete look.</h3><p>${s.busy?'Your preview is in progress.':detail?'Your outfit references are saved. Use the request message to generate the image, or choose an available generation option.':'Prepare your outfit with Codex, or choose an available generation option to create its mannequin preview.'}</p><span class="mannequin-empty-note">Every selected accessory is included.</span></div>`}
+     ${complete?zoomablePreview(imageURL(detail),title+". Selected pieces: "+detail.spec.items.map(item=>item.name).join(", "),e):`<div class="mannequin-empty"><span class="mannequin-empty-mark" aria-hidden="true">01 — ${String(references.length).padStart(2,'0')}</span><h3>Your pieces.<br>One complete look.</h3><p>${beltError?'This saved request is view only.':s.busy?'Your preview is in progress.':detail?'Your outfit references are saved. Use the request message to generate the image, or choose an available generation option.':'Prepare your outfit with Codex, or choose an available generation option to create its mannequin preview.'}</p><span class="mannequin-empty-note">Every selected accessory is included.</span></div>`}
     </div>
     <div class="mannequin-result-footer"><p>${complete?`Saved ${e(stamp(detail.completedAt))}. Compare with the reference photos below.`:'Your clothing photos and corrected colors guide the preview.'}</p>${complete?`<button type="button" class="btn secondary" id="mannequin-download" data-mannequin-action="download"${disabled}>Download PNG</button>`:''}</div>
    </section>
    <aside class="mannequin-controls" aria-label="Preview controls">
     <label for="mannequin-shape">Mannequin shape<select id="mannequin-shape"${disabled}>${BODY_SHAPES.map(shape=>`<option value="${shape}"${shape===s.bodyShape?' selected':''}>${shapeLabels[shape]}</option>`).join('')}</select><small>Front view · proportions for visual comparison.</small></label>
     ${s.viewingHistory?`<div class="mannequin-snapshot-note">You are viewing a saved outfit. Changing shape starts a new preview of your selected outfit.<button type="button" class="text-button" data-mannequin-action="current"${disabled}>Return to selected outfit</button></div>`:''}
+    ${beltError?`<p role="alert" class="mannequin-error">${e(beltError)}</p>`:`
     <label for="mannequin-provider">How to create it<select id="mannequin-provider"${disabled}>${s.providers.map(p=>`<option value="${e(p.id)}"${p.id===s.provider?' selected':''}${!p.ready?' disabled':''}>${e(providerLabels[p.id]||p.label)}${p.ready?'':' · unavailable'}</option>`).join('')}</select></label>
     <p class="mannequin-provider-note">${s.provider==='assisted'?'Codex creates the image after you paste the prepared request into this chat. Preparing a request saves the references locally.':s.provider==='local'?'Use your configured ComfyUI workflow to generate the image on this computer.':`Generate with ${e(provider?.model||'OpenAI')}. This uses billed API credits.`}</p>
     ${s.provider==='openai'?'<p class="mannequin-privacy">Clicking Generate sends the selected clothing photos and styling corrections to OpenAI. Personal notes are excluded.</p>':'<p class="mannequin-privacy">Personal notes are excluded from every preview request.</p>'}
@@ -208,6 +210,7 @@ function render(s){
     <div class="mannequin-secondary-actions"><button type="button" class="btn secondary" id="mannequin-refresh" data-mannequin-action="refresh"${disabled}>Refresh preview</button>${detail?`<button type="button" class="btn secondary" id="mannequin-attach" data-mannequin-action="upload"${disabled}>Attach generated image</button><input type="file" id="mannequin-upload" accept="image/png,image/jpeg,image/webp" hidden>`:''}</div>
     ${detail?`<p class="mannequin-upload-note">You can also attach a generated PNG, JPEG, or WebP under 20 MB.</p><details class="mannequin-prompt"><summary>Saved preview instructions</summary><pre>${e(detail.prompt)}</pre></details>`:''}
     <details class="mannequin-provider-details"><summary>Generation options</summary>${s.providers.map(p=>`<div><strong>${e(providerLabels[p.id]||p.label)}</strong><span>${p.ready?'Available':'Not configured'}</span><p>${e(p.message||'')}</p></div>`).join('')}<a class="mannequin-setup-link" href="https://github.com/MusicInTheTrees/StyleByFire/blob/main/docs/mannequin-engines.md" target="_blank" rel="noopener noreferrer">Set up a generation option ↗</a></details>
+    `}
    </aside>
   </div>
   <section class="mannequin-references" aria-labelledby="mannequin-reference-title"><div class="mannequin-section-heading"><h3 id="mannequin-reference-title">${detail?'Saved outfit references':'Selected outfit pieces'}</h3><span>${references.length} pieces · accessories included</span></div><div class="mannequin-reference-grid">${references.map((item,n)=>`<figure><div class="mannequin-reference-photo">${s.photo(item,'',true)}</div><figcaption><span class="mannequin-reference-slot">${n+1} · ${e(item.slot==='accessory'?(item.accessoryType||'Accessory'):(item.slot||item.category))}</span><strong>${e(item.name)}</strong><span>${e([item.color,item.secondaryColor].filter(Boolean).join(' + '))}</span>${item.accessoryType==='wallet'?'<span>May be concealed in a pocket.</span>':''}</figcaption></figure>`).join('')}</div><p class="mannequin-reference-note">These reference photos show your saved photo edits. Generation uses the original photos with their saved color labels and styling corrections. Each prepared request keeps its own snapshot.</p></section>

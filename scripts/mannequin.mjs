@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {imageLibrary,mediaDirectory} from '../image-library.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {getPreview,completePreview,previewImage} from '../mannequin-store.mjs';
+import {getPreviewForGeneration,completePreview,previewImage} from '../mannequin-store.mjs';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 const args=process.argv.slice(2),[username,id,imageFile]=args;
@@ -17,7 +17,7 @@ try{
  const userFolder=path.join(data,'accounts',user.id);
  const library=await imageLibrary({root,data}),imageFolder=library.accountFolder(user);
  await mediaDirectory(library.directory&&!user.isDemo?library.directory:data,path.join('accounts',user.id));
- let preview=await getPreview(userFolder,id);
+ let preview=await getPreviewForGeneration(userFolder,id);
  if(imageFile){preview=await completePreview(userFolder,id,await readFile(path.resolve(imageFile)),undefined,{imageFolder});console.log(JSON.stringify({id:preview.id,status:preview.status,imageSrc:preview.imageSrc}));}
  else{
   const requestFolder=path.join(userFolder,'mannequin',preview.id);

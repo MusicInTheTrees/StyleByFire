@@ -53,6 +53,7 @@ export function slotFor(item) {
 }
 export function validateLocks(items, avoidTags=[]) {
   const errors=[]; const counts={}; const slots=items.map(slotFor);
+  if(items.filter(item=>accessoryType(item)==='belt').length>1)errors.push('Choose only one belt per outfit.');
   for (const item of items) {
     if(item.availability&&item.availability!=='ready')errors.push(`${item.name} is ${AVAILABILITY[item.availability].toLowerCase()}. Mark it ready to wear or unpin it.`);
     const s=slotFor(item); counts[s]=(counts[s]||0)+1;
@@ -94,7 +95,7 @@ export function assessOutfit(items, mode, rules, profile) {
     if(missing.includes('Shoes'))warnings.push(rules.golfEnforceLabels===true?'Strict Golf label filtering is on. Review footwear labels or turn it off in the Style playbook to use your Suitable for selections.':'Mark a ready pair of shoes Suitable for Golf and check your formality range and avoided tags.');
     else if(items.some(i=>i.category==='Shoes'&&golfConflicts(i,rules).length===0&&!/\bgolf\b/i.test([i.name,i.subcategory,...i.tags].join(' '))))warnings.push('Confirm that your course accepts these trainers and that their soles provide suitable grip.');
   }
-  for(const type of ['tie','belt','glasses','watch']) {
+  for(const type of ['tie','glasses','watch']) {
     if(items.filter(i=>accessoryType(i)===type).length>1)warnings.push(`Multiple ${ACCESSORY_LABELS[type].toLowerCase()} pieces are pinned. Check that you intend to wear them together.`);
   }
   const reasons=[];

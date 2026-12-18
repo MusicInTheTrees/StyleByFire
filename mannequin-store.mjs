@@ -4,7 +4,7 @@ import {imageExtension,MAX_IMAGE_BYTES as MAX_IMAGE} from './web-import.mjs';
 import {readFile,writeFile,readdir,stat} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {buildPreviewSpec,buildMannequinPrompt,previewKey} from './app/mannequin.js';
+import {buildPreviewSpec,buildMannequinPrompt,previewKey,previewBeltError} from './app/mannequin.js';
 
 const MAX_REFERENCES=80*1024*1024;
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -34,6 +34,12 @@ export async function getPreview(userFolder,id){
  const record=await readRecord(userFolder,id);
  return {...summary(record),spec:record.spec,prompt:record.prompt,references:record.spec.items.map((item,n)=>({...item,originalSrc:item.src,src:`/api/mannequin/${id}/references/${n}`}))};
 }
+export async function getPreviewForGeneration(userFolder,id){
+ const preview=await getPreview(userFolder,id);
+ const error=previewBeltError(preview.spec);
+ if(error)throw failure(error);
+ return preview;
+}
 export async function createPreview({userFolder,imageFolder=userFolder,state,itemIds,mode,bodyShape,pose,resolveSource}){
  const spec=buildPreviewSpec(state,itemIds,{mode,bodyShape,pose});
  const refs=[];let total=0;
@@ -57,6 +63,8 @@ export async function createPreview({userFolder,imageFolder=userFolder,state,ite
 export async function completePreview(userFolder,id,bytes,mime,{imageFolder=userFolder}={}){
  const extension=previewImageType(bytes),actualMime=imageTypes[extension];if(mime&&mime!==actualMime)throw failure('The image type does not match its contents.',415);
  const record=await readRecord(userFolder,id),target=folder(userFolder,id);
+ const error=previewBeltError(record.spec);
+ if(error)throw failure(error);
  const versions=record.results||[];if(versions.length>=10)throw failure('This preview already has 10 saved image versions.');
  const imageTarget=await mediaDirectory(imageFolder,path.join('mannequin',id),true);
  const file=`result-${randomUUID()}.${extension}`;await writeFile(path.join(imageTarget,file),bytes,{flag:'wx'});
