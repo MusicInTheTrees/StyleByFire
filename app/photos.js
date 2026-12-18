@@ -1,7 +1,23 @@
 import { DEFAULT_ADJUSTMENTS } from './domain.js';
 const cache=new Map();
 export function clearPhotoCache(){cache.clear();}
-export function loadPhoto(src){if(!cache.has(src))cache.set(src,new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>{cache.delete(src);reject(Error('This photo could not be loaded.'));};im.src=src;}));return cache.get(src);}
+export function loadPhoto(src){
+ const cached=cache.get(src);
+ if(cached){cache.delete(src);cache.set(src,cached);return cached;}
+ const loading=new Promise((resolve,reject)=>{
+  const im=new Image();
+  im.onload=()=>resolve(im);
+  im.onerror=()=>reject(Error('This photo could not be loaded.'));
+  im.src=src;
+ });
+ // Temporary import URLs are revoked by their caller. Don't retain the decoded images.
+ if(!src.startsWith('blob:')){
+  if(cache.size>=16)cache.delete(cache.keys().next().value);
+  cache.set(src,loading);
+  loading.catch(()=>{if(cache.get(src)===loading)cache.delete(src);});
+ }
+ return loading;
+}
 export async function drawPhoto(canvas,src,adjustments={},maxSize=1100,original=false){
  const image=await loadPhoto(src);const a={...DEFAULT_ADJUSTMENTS,...adjustments};
  const crop=original?null:a.crop;const x=(crop?.x||0)*image.width,y=(crop?.y||0)*image.height,w=(crop?.w||1)*image.width,h=(crop?.h||1)*image.height;

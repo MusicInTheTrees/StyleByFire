@@ -64,7 +64,9 @@ finally {
 
 The implementation defaults to `gpt-image-2.6-sunburst`, with one high-quality `1024x1536` PNG. To choose another compatible GPT Image model, set `STYLEBYFIRE_OPENAI_IMAGE_MODEL` before starting the server. Model access is verified by OpenAI during generation. The API route supports at most 16 garment references and rejects larger selections rather than omitting pieces. These choices follow the [Images edit API reference](https://developers.openai.com/api/reference/resources/images/methods/edit).
 
-**The server key is shared by this app instance.** Every authenticated StyleByFire account using that server can invoke this optional route and incur charges against its configured project. There is currently no per-account API key, spending quota, or allowlist. Enable it only on an instance whose users you trust, and review project usage in the API dashboard. The fake testing account also counts as an authenticated account.
+**Only the original personal account can use the server key.** The server denies paid generation from the demo and additional accounts, even when a key is configured. Those accounts can still use Codex-assisted or local generation. The app has no spending quota. Review project usage in the API dashboard and keep the key private.
+
+On first setup, create your personal account before making the installation available to anyone else. The first personal account owns the original wardrobe and the paid generation option.
 
 Engine readiness only means a key is configured; checking availability does not make a billed generation request. Photos and styling corrections are sent when Generate is selected. Invalid credentials, unavailable model access, rate limits, and billing errors are reported without exposing the key or provider's raw error body.
 

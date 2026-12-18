@@ -76,7 +76,7 @@ async function openBrowser(){
 try{
  if(process.argv.includes('--stop')){
   if(await health()){
-   const response=await fetch(url+'/api/shutdown',{method:'POST',signal:AbortSignal.timeout(5000)});
+   const response=await fetch(url+'/api/shutdown',{method:'POST',headers:{'X-StyleByFire-Launcher':'stop'},signal:AbortSignal.timeout(5000)});
    if(!response.ok)throw Error('StyleByFire could not be stopped.');
    console.log('StyleByFire stopped. Your wardrobe is saved.');
   }else console.log('StyleByFire is not running.');

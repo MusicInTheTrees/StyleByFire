@@ -2,14 +2,14 @@ import {readFile,writeFile,mkdir,readdir,copyFile,unlink,realpath,rename} from '
 import {constants} from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
-import {imageLibrary,LOCAL_CONFIG} from './image-library.mjs';
+import {imageLibrary,LOCAL_CONFIG,mediaDirectory,mediaPath} from './image-library.mjs';
 import {STARTER_SUBCATEGORIES} from './app/category-setup.js';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const image=/\.(jpe?g|png|webp|heic|heif|avif|gif|tiff?|bmp)$/i;
 const contained=(base,file)=>{const relative=path.relative(base,file);return relative!==''&&!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative);};
 async function files(directory){
- let entries;try{entries=await readdir(directory,{withFileTypes:true});}catch(error){if(error.code==='ENOENT')return [];throw error;}
+ let entries;try{await mediaDirectory(directory);entries=await readdir(directory,{withFileTypes:true});}catch(error){if(error.code==='ENOENT')return [];throw error;}
  const result=[];
  for(const entry of entries){
   if(entry.isSymbolicLink())throw Error('Image migration does not follow symbolic links: '+entry.name);
@@ -23,7 +23,7 @@ export async function scaffoldImageLibrary(directory,subcategories=STARTER_SUBCA
  for(const {category,path:sub} of subcategories){
   const parts=[category,...sub.split('/').map(s=>s.trim()).filter(Boolean)];
   if(parts.some(p=>!p||p==='.'||p==='..'||/[<>:"\\|?*\x00-\x1f]/.test(p)||/[. ]$/.test(p)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(p)))continue;
-  const folder=path.join(directory,'ClothingImages',...parts);await mkdir(folder,{recursive:true});
+  const folder=await mediaDirectory(directory,path.join('ClothingImages',...parts),true);
   await writeFile(path.join(folder,'.gitkeep'),'',{flag:'wx'}).catch(error=>{if(error.code!=='EEXIST')throw error;});
  }
 }
@@ -50,9 +50,9 @@ export async function migrateImageLibrary({root,data,directory,move=false,env=pr
   entries.push({source,target,sha256:hash(await readFile(source))});
  }
  // Preflight all collisions before changing or removing any source file.
- for(const entry of entries){try{if(hash(await readFile(entry.target))!==entry.sha256)throw Error('Destination contains a different image: '+entry.target);}catch(error){if(error.code!=='ENOENT')throw error;}}
+ for(const entry of entries){try{if(hash(await readFile(await mediaPath(directory,path.relative(directory,entry.target))))!==entry.sha256)throw Error('Destination contains a different image: '+entry.target);}catch(error){if(error.code!=='ENOENT')throw error;}}
  for(const entry of entries){
-  await mkdir(path.dirname(entry.target),{recursive:true});
+  await mediaDirectory(directory,path.relative(directory,path.dirname(entry.target)),true);
   if(!contained(directory,await realpath(path.dirname(entry.target))))throw Error('Destination traverses a symbolic link.');
   await copyFile(entry.source,entry.target,constants.COPYFILE_EXCL).catch(error=>{if(error.code!=='EEXIST')throw error;});
   if(hash(await readFile(entry.target))!==entry.sha256)throw Error('Image verification failed: '+entry.target);
@@ -64,7 +64,7 @@ export async function migrateImageLibrary({root,data,directory,move=false,env=pr
  await mkdir(data,{recursive:true});
  const record={version:1,createdAt:new Date().toISOString(),directory,previousConfig:previous,entries};
  await writeFile(path.join(data,'image-library-migration-'+randomUUID()+'.json'),JSON.stringify(record,null,2));
- const tmp=configFile+'.tmp';await writeFile(tmp,JSON.stringify(config,null,2)+'\n');await rename(tmp,configFile);
+ const tmp=configFile+'.'+randomUUID()+'.tmp';await writeFile(tmp,JSON.stringify(config,null,2)+'\n');await rename(tmp,configFile);
  if(move)for(const entry of entries){
   const source=await realpath(entry.source);
   if(!groups.some(([,base])=>contained(path.resolve(base),source)))throw Error('Source path changed during migration; no more originals were removed.');

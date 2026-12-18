@@ -1,0 +1,28 @@
+.preview-zoom-open{position:relative;width:100%;min-width:0;min-height:0;padding:0;background:transparent;cursor:zoom-in}
+.preview-zoom-open:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}
+.preview-zoom-open>img{width:100%;object-fit:contain}
+.outfit-hero-stage .preview-zoom-open,.outfit-hero-stage .preview-zoom-open>img{height:100%}
+.preview-zoom-open>span{position:absolute;right:12px;top:12px;display:flex;gap:7px;align-items:center;padding:9px 13px;border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px #10243d20;background:var(--paper);color:var(--ink);font-size:14px;font-weight:600}
+.preview-zoom-open:hover>span,.preview-zoom-open:focus-visible>span{background:var(--accent);color:var(--ui-primary-text)}
+html:has(#preview-zoom[open]){overflow:hidden}
+#preview-zoom{width:96vw;height:96dvh;max-width:none;max-height:none;padding:0;overflow:hidden;border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain}
+#preview-zoom[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#preview-zoom::backdrop{background:#081625d9}
+.zoom-toolbar{display:flex;align-items:center;justify-content:center;gap:8px;position:relative;padding:10px 60px;border-bottom:1px solid var(--line)}
+.zoom-toolbar .btn{padding:0 12px;min-width:42px;height:42px;font-size:24px;line-height:1;background:var(--paper)}
+.zoom-toolbar .btn:disabled{cursor:default;opacity:.45}
+.zoom-toolbar [data-zoom=fit]{font-size:14px}
+.zoom-toolbar [data-zoom=close]{position:absolute;right:12px}
+.zoom-toolbar output{min-width:5ch;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.zoom-stage{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:clip;touch-action:none;user-select:none;background:var(--ui-soft);cursor:zoom-in}
+.zoom-stage img{flex:none;max-width:none;pointer-events:none}
+.zoom-stage [hidden]{display:none}
+.zoom-stage.magnified{cursor:grab}
+.zoom-stage.magnified:active{cursor:grabbing}
+.zoom-hint{text-align:center;font-size:13px;padding:8px 12px;border-top:1px solid var(--line)}
+@media(max-width:540px){
+ #preview-zoom{width:100vw;height:100dvh;border:0;border-radius:0}
+ .zoom-toolbar{justify-content:flex-start;padding:8px;gap:6px}
+ .zoom-toolbar [data-zoom=close]{right:8px}
+ .zoom-hint{font-size:12px}
+}

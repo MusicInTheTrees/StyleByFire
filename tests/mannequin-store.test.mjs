@@ -64,17 +64,28 @@ test('account preview limits allow reopening existing requests but reject new on
 
 async function serverFixture(t,{fakeProvider=false,external=false}={}){
  let child;const dir=await temporary(t,async()=>{if(child&&child.exitCode===null){const exited=once(child,'exit');child.kill();await exited;}}),project=path.join(dir,'project'),data=path.join(dir,'data');await mkdir(path.join(project,'app'),{recursive:true});
- for(const name of ['server.mjs','audio-library.mjs','image-sync.mjs','image-library.mjs','accounts.mjs','demo.mjs','demo-catalog.mjs','web-import.mjs','inventory.mjs','mannequin-store.mjs'])await copyFile(path.join(root,name),path.join(project,name));
+ for(const name of ['server.mjs','storage.mjs','audio-library.mjs','image-sync.mjs','image-library.mjs','accounts.mjs','demo.mjs','demo-catalog.mjs','web-import.mjs','inventory.mjs','mannequin-store.mjs'])await copyFile(path.join(root,name),path.join(project,name));
  if(fakeProvider)await writeFile(path.join(project,'mannequin-providers.mjs'),`let calls=0;export async function providerStatus(){return {providers:[{id:'openai',ready:true,configured:true,label:'Synthetic provider'}],calls};}export async function generatePreview({provider}){calls++;if(provider==='local')throw Object.assign(Error('Synthetic provider unavailable'),{status:503});await new Promise(resolve=>setTimeout(resolve,100));return {bytes:Buffer.from('${png.toString('base64')}','base64'),mime:'image/png',provider};}`);
  else await copyFile(path.join(root,'mannequin-providers.mjs'),path.join(project,'mannequin-providers.mjs'));
  for(const name of ['domain.js','care.js','work.js','golf.js','mannequin.js','weekly-settings.js'])await copyFile(path.join(root,'app',name),path.join(project,'app',name));
  await writeFile(path.join(project,'package.json'),'{"type":"module"}');
- const port=4191,url=`http://127.0.0.1:${port}`;child=spawn(process.execPath,['server.mjs'],{cwd:project,env:{...process.env,PORT:String(port),STYLEBYFIRE_DATA_DIR:data,STYLEBYFIRE_IMAGE_DIR:external?path.join(dir,'library'):''},stdio:['ignore','pipe','pipe'],windowsHide:true});
+ const port=4191,url=`http://127.0.0.1:${port}`;child=spawn(process.execPath,['server.mjs'],{cwd:project,env:{...process.env,OPENAI_API_KEY:'',STYLEBYFIRE_COMFYUI_WORKFLOW:'',PORT:String(port),STYLEBYFIRE_DATA_DIR:data,STYLEBYFIRE_IMAGE_DIR:external?path.join(dir,'library'):''},stdio:['ignore','pipe','pipe'],windowsHide:true});
  let output='';child.stderr.on('data',chunk=>output+=chunk);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Test server did not start. '+output)),10000);child.stdout.on('data',chunk=>{if(chunk.toString().includes('is ready')){clearTimeout(timer);resolve();}});child.on('exit',()=>{clearTimeout(timer);reject(Error(output));});child.on('error',error=>{clearTimeout(timer);reject(error);});});
  const request=(route,{identity,method='GET',json,body,headers={}}={})=>fetch(url+route,{method,headers:{...(identity?{Cookie:identity.cookie,'X-StyleByFire-Account':identity.user.id}:{}),...(json?{'Content-Type':'application/json'}:{}),...headers},body:json?JSON.stringify(json):body});
  const register=async username=>{const response=await request('/api/auth/register',{method:'POST',json:{displayName:username,username,password:'synthetic-test-password'}});assert.equal(response.status,201,await response.clone().text());return {...await response.json(),cookie:response.headers.get('set-cookie').split(';')[0]};};
  return {request,register,dir,data};
 }
+
+test('modified mannequin references and results fail verification before use',async t=>{
+ const f=await storedFixture(t),preview=await createPreview(f.input);
+ await completePreview(f.userFolder,preview.id,png);
+ const dir=path.join(f.userFolder,'mannequin',preview.id);
+ const record=JSON.parse(await readFile(path.join(dir,'request.json'),'utf8'));
+ for(const [file,index] of [[record.references[0].file,0],[record.result.file,undefined]]){
+  await writeFile(path.join(dir,file),Buffer.concat([png,Buffer.from('changed')]));
+  await assert.rejects(previewImage(f.userFolder,preview.id,index),error=>error.status===422);
+ }
+});
 
 test('mannequin HTTP routes authenticate snapshots and images and survive wardrobe edits',async t=>{
  const {request,register,dir}=await serverFixture(t,{external:true}),owner=await register('preview.owner'),other=await register('preview.other');
@@ -108,7 +119,11 @@ test('generation reuses concurrent calls, unlocks failed jobs for retry and save
  assert.equal((await request('/api/state',{identity:owner,method:'PUT',json:state})).status,200);
  const preview=await (await request('/api/mannequin',{identity:owner,method:'POST',json:{itemIds:['shirt','pants']}})).json(),detail='/api/mannequin/'+preview.id,route=detail+'/generate';
  assert.equal((await request('/api/mannequin/providers')).status,401);assert.equal((await request('/api/mannequin/providers',{identity:owner})).status,200);
- assert.equal((await request(route,{identity:other,method:'POST',json:{provider:'openai'}})).status,404);
+ assert.equal((await request(route,{identity:other,method:'POST',json:{provider:'openai'}})).status,403);
+ const otherStatus=await (await request('/api/mannequin/providers',{identity:other})).json();
+ assert.equal(otherStatus.providers[0].ready,false);
+ assert.equal(otherStatus.calls,0);
+ assert.equal((await request(route,{identity:other,method:'POST',json:{provider:'local'}})).status,404);
  assert.equal((await request(route,{identity:owner,method:'POST',json:{provider:'unsupported'}})).status,400);
  for(let n=0;n<2;n++)assert.equal((await request(route,{identity:owner,method:'POST',json:{provider:'local'}})).status,503);
  assert.equal((await (await request(detail,{identity:owner})).json()).status,'prepared');

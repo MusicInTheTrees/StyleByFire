@@ -251,11 +251,13 @@ Three generation routes are available:
 
 - **Codex-assisted (default):** opening an unfinished mannequin preview automatically prepares and copies its request while keeping the preview window open. Paste into a Codex chat with this repository open, then refresh after the generated image has been attached. If browser clipboard access is blocked, use **Copy request message** or select and copy the visible text. Viewing an already completed preview leaves the clipboard unchanged. This route does not require an API key and does not automatically run Codex from the browser. You can also attach a generated JPEG, PNG, or WebP yourself.
 - **Local ComfyUI:** connect an installed local model and an API-format image-editing workflow. The app uploads all selected references to the loopback service, queues the workflow, and saves the output. This is an advanced setup route; StyleByFire does not bundle or install model weights. Readiness shows whether the configured local engine is running.
-- **OpenAI API (optional):** enable a server API key to generate from the preview screen. This is separately billed and is never needed for the wardrobe or assisted route. Photos and styling corrections go to OpenAI only when Generate is pressed with this route selected. A configured key is shared by this local installation's signed-in accounts.
+- **OpenAI API (optional):** enable a server API key to generate from the preview screen. This is separately billed and is never needed for the wardrobe or assisted route. Photos and styling corrections go to OpenAI only when Generate is pressed with this route selected. Only the original personal account can use the configured key. Demo and additional accounts can use the assisted or local routes.
 
 See [engine setup](docs/mannequin-engines.md) and the [ComfyUI workflow adapter guide](docs/comfyui-workflow-adapter.md). Keys stay on the server and are never returned to the browser. Missing configuration and provider failures produce actionable messages; requests can be retried without losing a saved result.
 
 Previews use a private copy of the original clothing photos plus the saved color labels, descriptions, and styling corrections. Personal notes and stylist-profile notes are excluded. Photo-studio adjustments are retained in the snapshot for traceability but are not baked into the reference pixels; explicit color corrections guide the model. Every selected accessory remains in the reference list. Scarves drape around the neck; wallets may be concealed in a pocket in the generated image. Preview images are styling illustrations, not a prediction of exact fit, sizing, garment construction, or pattern reproduction.
+
+Select **Zoom** on a completed preview in Outfit Designer or the mannequin window. Click, pinch, scroll, or use **+** and **−** to magnify up to 500%. Drag or use the arrow keys to pan. **Fit** or **0** restores the whole outfit. **Esc** closes zoom and returns you to the preview.
 
 Each account can keep 100 distinct outfit snapshots and up to 10 image versions per snapshot. Repeating identical inputs reopens the existing snapshot. Requests accept up to 20 pieces, with an OpenAI limit of 16 references; no route silently drops excess accessories. Download the displayed result to keep a separate copy. Mannequin snapshots and results live under the account's private mannequin folder and are not included in the wardrobe JSON backup.
 
@@ -343,7 +345,9 @@ Existing installations may also have original photos in `ClothingImages/`, a pri
 
 The wardrobe uses no analytics or remote fonts and needs no model API. Mannequin generation is optional: the API route sends selected photos and styling corrections to OpenAI, the local route sends them to the configured loopback ComfyUI service, and the assisted route uses the image service available in your Codex chat. ComfyUI keeps its own input/output copies outside the app account boundary; use a trusted local workflow and installation. Website imports and initial demo setup contact the selected retailers to download public pages or photos; retailers receive ordinary web requests. Clicking a source link also opens its external website. Downloaded product photos stay local, and their copyright remains with their respective owners. Attribution is not a license to redistribute them; retailer photos are not committed to this repository.
 
-Use one editing tab per account: concurrent edits are not merged. Browser storage is not the source of truth.
+For the simplest editing experience, use one tab per account. The app checks the wardrobe revision on save and folder refresh. If a newer edit exists, the app stops the older tab from overwriting it. Export any edits you want to keep from the older tab before reloading, then reapply them to the latest wardrobe. Restoring a backup replaces the wardrobe in full.
+
+See the [code quality and security review](docs/security-audit.md) for the checks, scope and remaining limitations.
 
 ## Photography and styling limits
 

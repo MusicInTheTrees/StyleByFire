@@ -158,8 +158,10 @@ export function generateOutfit(allItems, mode, rules, profile, lockedIds=[], see
   if(rules.includeAccessory)for(const type of Object.keys(ACCESSORY_LABELS))pick('accessory',type);
   return {items:selected,errors:[],...assessOutfit(selected,mode,rules,profile)};
 }
+const validId=id=>typeof id==='string'&&id.trim().length>0&&id.length<=256&&!/[\x00-\x1f\x7f]/.test(id);
+const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 export function validateState(state) {
-  if(!state||state.version!==1||!Array.isArray(state.items)||!Array.isArray(state.looks)||!state.profile||!state.rules||!Array.isArray(state.subcategories)) throw Error('This is not a valid StyleByFire wardrobe.');
+  if(!state||state.version!==1||!Array.isArray(state.items)||!Array.isArray(state.looks)||!isRecord(state.profile)||!isRecord(state.rules)||!Array.isArray(state.subcategories)) throw Error('This is not a valid StyleByFire wardrobe.');
   if(state.tagLibrary!==undefined&&(!Array.isArray(state.tagLibrary)||state.tagLibrary.length>10000||!state.tagLibrary.every(tag=>typeof tag==='string'&&tag.trim().length>0)))throw Error('Invalid wardrobe tag library.');
   if(state.categorySetup!==undefined&&(!state.categorySetup||typeof state.categorySetup!=='object'||Array.isArray(state.categorySetup)||state.categorySetup.version!==1||!['dismissed','installed'].includes(state.categorySetup.status)))throw Error('Invalid category setup preference.');
   // Upgrade old accounts and JSON backups once. Later manual suitability edits stay authoritative.
@@ -175,7 +177,7 @@ export function validateState(state) {
   const ids=new Set();
   for(const i of state.items) {
     validateCare(i?.care);
-    if(typeof i.id!=='string'||ids.has(i.id)||typeof i.name!=='string'||!i.name.trim()||i.name.length>200||!CATEGORIES.includes(i.category)||!Array.isArray(i.tags)||!i.tags.every(t=>typeof t==='string')||!Array.isArray(i.modes)||!i.modes.every(m=>MODES.includes(m))||!PALETTE[i.color]||typeof i.subcategory!=='string'||!['base','outerwear','dress','leggings'].includes(i.role)||typeof i.pattern!=='string'||!Number.isFinite(i.formality)||i.formality<1||i.formality>5||!Number.isFinite(i.warmth)||i.warmth<0||i.warmth>2||typeof i.favorite!=='boolean'||typeof i.colorVerified!=='boolean'||!validSource(i.src))throw Error('A clothing item contains invalid fields.');
+    if(!isRecord(i)||!validId(i.id)||ids.has(i.id)||typeof i.name!=='string'||!i.name.trim()||i.name.length>200||!CATEGORIES.includes(i.category)||!Array.isArray(i.tags)||!i.tags.every(t=>typeof t==='string')||!Array.isArray(i.modes)||!i.modes.every(m=>MODES.includes(m))||typeof i.color!=='string'||!Object.hasOwn(PALETTE,i.color)||typeof i.subcategory!=='string'||!['base','outerwear','dress','leggings'].includes(i.role)||typeof i.pattern!=='string'||!Number.isFinite(i.formality)||i.formality<1||i.formality>5||!Number.isFinite(i.warmth)||i.warmth<0||i.warmth>2||typeof i.favorite!=='boolean'||typeof i.colorVerified!=='boolean'||!validSource(i.src))throw Error('A clothing item contains invalid fields.');
     if((i.role==='dress'||i.role==='outerwear')&&i.category!=='Top'||i.role==='leggings'&&i.category!=='Bottom')throw Error('A clothing layer is assigned to an incompatible category.');
     if(i.availability!==undefined&&(typeof i.availability!=='string'||!Object.hasOwn(AVAILABILITY,i.availability)))throw Error('Invalid clothing availability.');
     if(i.secondaryColor!==undefined&&i.secondaryColor!==''&&(typeof i.secondaryColor!=='string'||!Object.hasOwn(PALETTE,i.secondaryColor)))throw Error('Invalid secondary clothing color.');
@@ -186,7 +188,11 @@ export function validateState(state) {
     if(i.sourceName!==undefined&&(typeof i.sourceName!=='string'||i.sourceName.length>200))throw Error('Invalid clothing source name.');
     ids.add(i.id);
   }
-  for(const look of state.looks) if(typeof look.id!=='string'||typeof look.name!=='string'||!MODES.includes(look.mode)||!Array.isArray(look.itemIds)||!look.itemIds.every(id=>ids.has(id)))throw Error('A saved look refers to an invalid item.');
+  const lookIds=new Set();
+  for(const look of state.looks){
+    if(!isRecord(look)||!validId(look.id)||lookIds.has(look.id)||typeof look.name!=='string'||!MODES.includes(look.mode)||!Array.isArray(look.itemIds)||new Set(look.itemIds).size!==look.itemIds.length||!look.itemIds.every(id=>ids.has(id)))throw Error('A saved look refers to an invalid item.');
+    lookIds.add(look.id);
+  }
   validateWeeklyPlanner(state.weeklyPlanner,MODES,ids);
   validateSavedWeeks(state.savedWeeks,MODES,ids);
   if(state.weeklyPlanner?.savedWeekId!==undefined&&!(state.savedWeeks||[]).some(w=>w.id===state.weeklyPlanner.savedWeekId))throw Error('The open saved week is not in this account.');
@@ -198,7 +204,7 @@ export function validateState(state) {
   if(typeof p.name!=='string'||!['balanced','tonal','expressive'].includes(p.palette)||!['either','dress','separates'].includes(p.silhouette)||!Array.isArray(p.preferredTags)||!Array.isArray(p.avoidTags)||![...p.preferredTags,...p.avoidTags].every(t=>typeof t==='string')||typeof p.notes!=='string'||!Number.isFinite(p.favoriteBias)||p.favoriteBias<0||p.favoriteBias>10||!Number.isFinite(p.adventure)||p.adventure<0||p.adventure>10||!Number.isFinite(p.warmth)||p.warmth<0||p.warmth>2)throw Error('Invalid stylist preferences.');
   for(const mode of MODES){const r=state.rules[mode]; if(!r||![r.minFormality,r.maxFormality,r.maxPatterns,r.maxColors].every(Number.isInteger)||r.minFormality<1||r.maxFormality>5||r.minFormality>r.maxFormality||r.maxPatterns<0||r.maxPatterns>8||r.maxColors<1||r.maxColors>8||!['requireSocks','includeLayer','includeAccessory'].every(k=>typeof r[k]==='boolean')||typeof r.note!=='string')throw Error('Invalid style guidelines.');}
   for(const key of ['golfCollaredTop','golfTailoredBottoms','golfAllowTrainers','golfEnforceLabels'])if(state.rules.Golf[key]!==undefined&&typeof state.rules.Golf[key]!=='boolean')throw Error('Invalid Golf guidelines.');
-  if(state.reference&&!validSource(state.reference))throw Error('Invalid background reference.');
+  if(state.reference!=null&&state.reference!==''&&!validSource(state.reference))throw Error('Invalid background reference.');
   if(state.inventoryPaths!==undefined&&(!Array.isArray(state.inventoryPaths)||!state.inventoryPaths.every(p=>typeof p==='string')))throw Error('Invalid inventory history.');
   return state;
 }

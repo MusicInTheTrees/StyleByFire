@@ -18,7 +18,7 @@ async function fixture(t){
  const run=async(program,args,options)=>{
   if(program==='gh')return {stdout:JSON.stringify(args[1]==='user'?{id:132178109,login:wrongAccount?'WrongAccount':'MusicInTheTrees'}:{private:true,permissions:{push:true}})};
   if(args.includes('ls-remote'))return git(['ls-remote','--heads',remote,'refs/heads/main']);
-  if(args.includes('push')){pushes++;if(failPush)throw Error('Synthetic offline');return git(['push',remote,'HEAD:main']);}
+  if(args.includes('push')){pushes++;if(failPush)throw Error('Synthetic offline');assert.match(args.at(-1),/^[0-9a-f]{40,64}:refs\/heads\/main$/);return git(['push',remote,args.at(-1)]);}
   return exec(program,args,options);
  };
  return {directory,root,data,git,remote,run,sync:createImageSync({directory,root,data,run}),setWrong:v=>wrongAccount=v,setFailure:v=>failPush=v,pushes:()=>pushes,async add(file,bytes='fixture photo'){await mkdir(path.dirname(path.join(directory,file)),{recursive:true});await writeFile(path.join(directory,file),bytes);}};
@@ -37,6 +37,20 @@ test('wrong identity, demo accounts, staged metadata and non-image outgoing comm
  await f.add('secret.json','secret');await f.git(['add','secret.json']);await assert.rejects(()=>f.sync.sync(user),/other staged/);
  await f.git(['commit','-m','Unexpected metadata']);await assert.rejects(()=>f.sync.sync(user),/outside this account/);assert.equal(f.pushes(),0);
  await f.git(['rm','secret.json']);await f.git(['commit','-m','Remove unexpected metadata']);await assert.rejects(()=>f.sync.sync(user),/unpushed commit/);assert.equal(f.pushes(),0);
+});
+test('a branch change during backup stops the push',async t=>{
+ const f=await fixture(t);
+ await f.add('ClothingImages/Top/new.png');
+ let switched=false;
+ const sync=createImageSync({...f,run:async(program,args,options)=>{
+  if(!switched&&args.includes('ls-remote')){
+   await f.git(['switch','-c','codex/changed']);
+   switched=true;
+  }
+  return f.run(program,args,options);
+ }});
+ await assert.rejects(sync.sync(user),/changed during sync/);
+ assert.equal(f.pushes(),0);
 });
 test('public repositories and remote divergence do not upload images',async t=>{
  const f=await fixture(t);await f.add('ClothingImages/Top/new.png');
