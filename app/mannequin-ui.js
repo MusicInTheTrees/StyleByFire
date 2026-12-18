@@ -1,3 +1,4 @@
+import {zoomablePreview} from './preview-zoom.js';
 import {BODY_SHAPES,buildPreviewSpec,previewKey} from './mannequin.js';
 
 let active=null,epoch=0;
@@ -192,7 +193,7 @@ function render(s){
    <section class="mannequin-result" aria-label="Mannequin image">
     <div class="mannequin-result-heading"><div><span class="mannequin-kicker">${s.viewingHistory?'Saved outfit snapshot':'Outfit preview'}</span><h3>${e(title)}</h3></div>${complete?'<span class="mannequin-badge">Ready</span>':''}</div>
     <div class="mannequin-stage${complete?' has-image':''}">
-     ${complete?`<img class="mannequin-image" src="${e(imageURL(detail))}" alt="${e(`${detail.mode} outfit on a ${shapeLabels[detail.bodyShape].toLowerCase()} mannequin. Selected pieces: ${detail.spec.items.map(item=>item.name).join(', ')}.`)}">`:`<div class="mannequin-empty"><span class="mannequin-empty-mark" aria-hidden="true">01 — ${String(references.length).padStart(2,'0')}</span><h3>Your pieces.<br>One complete look.</h3><p>${s.busy?'Your preview is in progress.':detail?'Your outfit references are saved. Use the request message to generate the image, or choose an available generation option.':'Prepare your outfit with Codex, or choose an available generation option to create its mannequin preview.'}</p><span class="mannequin-empty-note">Every selected accessory is included.</span></div>`}
+     ${complete?zoomablePreview(imageURL(detail),title+". Selected pieces: "+detail.spec.items.map(item=>item.name).join(", "),e):`<div class="mannequin-empty"><span class="mannequin-empty-mark" aria-hidden="true">01 — ${String(references.length).padStart(2,'0')}</span><h3>Your pieces.<br>One complete look.</h3><p>${s.busy?'Your preview is in progress.':detail?'Your outfit references are saved. Use the request message to generate the image, or choose an available generation option.':'Prepare your outfit with Codex, or choose an available generation option to create its mannequin preview.'}</p><span class="mannequin-empty-note">Every selected accessory is included.</span></div>`}
     </div>
     <div class="mannequin-result-footer"><p>${complete?`Saved ${e(stamp(detail.completedAt))}. Compare with the reference photos below.`:'Your clothing photos and corrected colors guide the preview.'}</p>${complete?`<button type="button" class="btn secondary" id="mannequin-download" data-mannequin-action="download"${disabled}>Download PNG</button>`:''}</div>
    </section>

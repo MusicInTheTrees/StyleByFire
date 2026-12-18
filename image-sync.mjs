@@ -25,6 +25,7 @@ export function changedImagePaths(status,userId){
 export function createImageSync({directory,data,root,run=exec}){
  let pending=null;
  const options={cwd:directory,windowsHide:true,timeout:120000,maxBuffer:8*1024*1024,env:{...process.env,GIT_TERMINAL_PROMPT:'0',GCM_INTERACTIVE:'Never',GIT_SSH_COMMAND:'ssh -o BatchMode=yes'}};
+ delete options.env.OPENAI_API_KEY;
  const hooks=path.join(data,'image-sync-no-hooks');
  async function command(program,args,message){try{return (await run(program,args,options)).stdout;}catch{throw fail(message);}}
  const git=(args,message='Git could not complete the image sync. Check the image repository and retry.')=>command('git',['--literal-pathspecs','-c',`core.hooksPath=${hooks}`,'-c','commit.gpgSign=false','-c','status.renames=false',...args],message);
@@ -54,38 +55,56 @@ export function createImageSync({directory,data,root,run=exec}){
   const status=await git(['status','--porcelain=v1','-z','--untracked-files=all']),files=changedImagePaths(status,user.id);
   for(const file of files){const full=path.join(actual,file),info=await lstat(full),resolved=await realpath(full);if(!info.isFile()||info.isSymbolicLink()||!resolved.startsWith(actual+path.sep))throw fail('Sync does not follow image links outside the library.');if(info.size>95*1024*1024)throw fail('A media file is too large for GitHub. Keep each file below 95 MB.');}
   if(files.includes('Audio/library.json'))validateAudioCatalog(JSON.parse(await readFile(path.join(directory,'Audio','library.json'),'utf8')));
-  return {repository,visibility:'private',branch,account:account.login,changed:files.length,files};
+  return {repository,visibility:'private',branch,account:account.login,changed:files.length,files,head:(await git(['rev-parse','HEAD'])).trim()};
  }
  async function sync(user){
   const info=await inspect(user);await mkdir(hooks,{recursive:true});
+  async function recheck(head){
+   const latest=await inspect(user);
+   if(latest.head!==head||latest.branch!==info.branch||latest.repository!==info.repository||latest.account!==info.account){
+    throw fail('The image repository changed during sync. Review the branch and retry.');
+   }
+  }
+  let head=info.head;
   const remoteLine=(await git(['ls-remote','--heads','origin',`refs/heads/${info.branch}`],'Cannot reach GitHub. Your local images are safe; check the connection and retry.')).trim();
   if(!remoteLine)throw fail('Push this image repository’s initial branch once from Git before using app sync.');
   const remoteHead=remoteLine.split(/\s/)[0];
-  await git(['merge-base','--is-ancestor',remoteHead,'HEAD'],'The GitHub image branch has changes missing locally. Pull and resolve them in the image repository, then retry. App sync never overwrites remote work.');
-  const outgoing=(await git(['diff','--name-only','-z',`${remoteHead}..HEAD`])).split('\0').filter(Boolean);
+  await git(['merge-base','--is-ancestor',remoteHead,head],'The GitHub image branch has changes missing locally. Pull and resolve them in the image repository, then retry. App sync never overwrites remote work.');
+  const outgoing=(await git(['diff','--no-renames','--name-only','-z',`${remoteHead}..${head}`])).split('\0').filter(Boolean);
   if(outgoing.some(file=>!imageSyncPath(file,user.id)))throw fail('Existing unpushed commits include files outside this account’s image library. Review and push those commits in Git first.');
-  const deleted=(await git(['diff','--name-only','--diff-filter=D','-z',`${remoteHead}..HEAD`])).split('\0').filter(Boolean);
+  const deleted=(await git(['diff','--no-renames','--name-only','--diff-filter=D','-z',`${remoteHead}..${head}`])).split('\0').filter(Boolean);
   if(deleted.length)throw fail('Existing unpushed commits delete images. Review and push those commits in Git first.');
-  const commits=(await git(['rev-list',`${remoteHead}..HEAD`])).trim().split(/\s+/).filter(Boolean);
+  const commits=(await git(['rev-list',`${remoteHead}..${head}`])).trim().split(/\s+/).filter(Boolean);
   for(const commit of commits){
    if((await git(['rev-list','--parents','-n','1',commit])).trim().split(/\s+/).length>2)throw fail('An unpushed merge commit needs review and a manual push in Git before app sync can continue.');
-   const files=(await git(['diff-tree','--root','--no-commit-id','--name-only','-r','-z',commit])).split('\0').filter(Boolean);
+   const files=(await git(['diff-tree','--no-renames','--root','--no-commit-id','--name-only','-r','-z',commit])).split('\0').filter(Boolean);
+   const removed=await git(['diff-tree','--no-renames','--no-commit-id','--diff-filter=D','--name-only','-r','-z',commit]);
+   if(removed)throw fail('An unpushed commit deletes files. Review and push it in Git first.');
    const authors=(await git(['show','-s','--format=%ae%n%ce',commit])).trim().split(/\r?\n/);
    const expected=JSON.parse(await command('gh',['api','user'],'Cannot verify the GitHub identity.'));
    if(files.some(file=>!imageSyncPath(file,user.id))||authors.some(email=>email!==`${expected.id}+${expected.login}@users.noreply.github.com`))throw fail('An unpushed commit includes other files or a different Git identity. Review and push it in Git first.');
   }
   if(info.files.length){
+   await recheck(head);
    // Batch literal path arguments; never stage the repository wholesale.
    for(let n=0;n<info.files.length;n+=40)await git(['add','--',...info.files.slice(n,n+40)]);
-   await inspect(user); // Recheck authentication and effective identity immediately before commit.
-   const staged=(await git(['diff','--cached','--name-only','-z'])).split('\0').filter(Boolean);
-   if(staged.some(file=>!imageSyncPath(file,user.id)))throw fail('The staged files changed during sync. Review them in Git before retrying.');
-   if(staged.length)await git(['commit','-m','Back up StyleByFire photos, mannequin images, and music'],'Could not commit the image backup. Review the repository and retry.');
+   await recheck(head);
+   const tree=(await git(['write-tree'])).trim();
+   const staged=(await git(['diff','--no-renames','--name-only','-z',head,tree])).split('\0').filter(Boolean);
+   const expected=new Set(info.files);
+   if(staged.some(file=>!expected.has(file))||await git(['diff','--no-renames','--diff-filter=DT','--name-only','-z',head,tree])){
+    throw fail('The staged files changed during sync. Review them in Git before retrying.');
+   }
+   if(staged.length){
+    await git(['commit','-m','Back up StyleByFire photos, mannequin images, and music'],'Could not commit the image backup. Review the repository and retry.');
+    const [created,parent,committedTree]=(await git(['show','-s','--format=%H %P %T','HEAD'])).trim().split(' ');
+    if(parent!==head||committedTree!==tree)throw fail('Another edit changed the image commit. Review it in Git before pushing.');
+    head=created;
+   }
   }
-  await inspect(user); // Identity is verified before every push, including retries.
-  const head=(await git(['rev-parse','HEAD'])).trim();
-  if(head!==remoteHead)await git(['push','origin',`HEAD:refs/heads/${info.branch}`],'The image backup could not be pushed. Its local commit is saved. Check the connection or remote changes and retry.');
+  await recheck(head);
+  if(head!==remoteHead)await git(['push','--no-follow-tags','--no-recurse-submodules','origin',`${head}:refs/heads/${info.branch}`],'The image backup could not be pushed. Its local commit is saved. Check the connection or remote changes and retry.');
   return {ok:true,repository:info.repository,commit:head,message:head===remoteHead?'Your media is already backed up to GitHub.':'Your media backup is saved on GitHub.'};
  }
- return {async status(user){const {files,...info}=await inspect(user);return info;},sync(user){if(pending)throw fail('An image sync is already running. Please wait.');pending=sync(user).finally(()=>{pending=null;});return pending;}};
+ return {async status(user){const {files,head,...info}=await inspect(user);return info;},sync(user){if(pending)throw fail('An image sync is already running. Please wait.');pending=sync(user).finally(()=>{pending=null;});return pending;}};
 }

@@ -1,4 +1,6 @@
 import {addWorkSuitability} from './app/work.js';
+import {mediaDirectory,mediaPath} from './image-library.mjs';
+import {imageExtension,MAX_IMAGE_BYTES} from './web-import.mjs';
 import {readdir,readFile,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -30,18 +32,31 @@ export function inferLabels(relative){
 export async function refreshInventory({root,data,state,seed}){
  const next=structuredClone(state);const known=new Set([...(next.inventoryPaths||[]),...next.items.map(i=>i.sourcePath||seed.media[i.src.slice(7)]).filter(Boolean)]);let added=0;const skipped=[];
  async function walk(dir){const results=[];for(const entry of await readdir(dir,{withFileTypes:true})){if(entry.isSymbolicLink()||entry.name.startsWith('.'))continue;const full=path.join(dir,entry.name);if(entry.isDirectory())results.push(...await walk(full));else if(entry.isFile())results.push(full);}return results;}
- for(const file of await walk(path.join(root,'ClothingImages'))){
+ let source;
+ try{source=await mediaDirectory(root,'ClothingImages');}
+ catch(error){if(error.code==='ENOENT')return {state:next,added,skipped};throw error;}
+ const destination=await mediaDirectory(data,'images',true);
+ for(const file of await walk(source)){
   const relative=path.relative(root,file).split(path.sep).join('/');if(known.has(relative)||relative.toLowerCase().includes('/imagebackgrounds/'))continue;
   const ext=path.extname(file).toLowerCase();if(!['.jpg','.jpeg','.png','.webp'].includes(ext)){skipped.push(path.basename(file));continue;}
   const existingSeed=seed.items.find(i=>i.sourcePath===relative||seed.media[i.src.slice(7)]===relative);
   let item;
   if(existingSeed)item=structuredClone(existingSeed);
   else{
-   const bytes=await readFile(file);if(bytes.length>20*1024*1024){skipped.push(path.basename(file));continue;}
-   const jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255,png=bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),webp=bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP';
-   if(!jpg&&!png&&!webp){skipped.push(path.basename(file));continue;}
-   const hash=createHash('sha256').update(relative).digest('hex').slice(0,32),filename=hash+(jpg?'.jpg':png?'.png':'.webp');await writeFile(path.join(data,'images',filename),bytes);
-   item={id:'folder-'+hash,name:pretty(path.basename(file,ext)),...inferLabels(relative),src:'/media/'+filename,sourcePath:relative,color:'Gray',colorVerified:false,pattern:'Solid',warmth:1,tags:[],favorite:false,notes:'Imported from your clothing folder. Review the name, color, pattern, formality, and occasion labels.',stylistNotes:'',adjustments:structuredClone(DEFAULT_ADJUSTMENTS)};
+   let bytes;
+   try{bytes=await readFile(await mediaPath(root,relative,MAX_IMAGE_BYTES));}
+   catch(error){if(error.status===413||error.code==='ENOENT'){skipped.push(path.basename(file));continue;}throw error;}
+   const extension=imageExtension(bytes);
+   if(!extension||bytes.length>MAX_IMAGE_BYTES){skipped.push(path.basename(file));continue;}
+   const hash=createHash('sha256').update(relative).digest('hex').slice(0,32);
+   const filename=createHash('sha256').update(bytes).digest('hex')+'.'+extension;
+   try{await writeFile(path.join(destination,filename),bytes,{flag:'wx'});}
+   catch(error){
+    if(error.code!=='EEXIST')throw error;
+    const existing=await readFile(await mediaPath(destination,filename,MAX_IMAGE_BYTES));
+    if(!existing.equals(bytes))throw Error('An existing inventory photo has changed. Restore the file before refreshing.');
+   }
+   item={id:'folder-'+hash,name:pretty(path.parse(file).name).trim().slice(0,200)||'Imported piece',...inferLabels(relative),src:'/media/'+filename,sourcePath:relative,color:'Gray',colorVerified:false,pattern:'Solid',warmth:1,tags:[],favorite:false,notes:'Imported from your clothing folder. Review the name, color, pattern, formality, and occasion labels.',stylistNotes:'',adjustments:structuredClone(DEFAULT_ADJUSTMENTS)};
   }
   if(!item.modes.includes('Golf')&&golfCandidate(item))item.modes.push('Golf');
   addWorkSuitability(item);

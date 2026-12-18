@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,readFile,writeFile,rm,cp} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,writeFile,rm,cp,symlink} from 'node:fs/promises';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
-import {imageLibrary} from '../image-library.mjs';
+import {imageLibrary,mediaPath,mediaDirectory} from '../image-library.mjs';
 import {migrateImageLibrary} from '../image-library-migration.mjs';
 import {LocalAccounts,emptyWardrobe} from '../accounts.mjs';
 import {createPreview,completePreview,previewImage} from '../mannequin-store.mjs';
@@ -47,6 +47,19 @@ test('migration preserves account data and URLs, separates demo, moves all previ
  const portable=await imageLibrary({root:path.join(relocated,'app'),data:path.join(relocated,'app','.data'),env:{}});
  assert.deepEqual(await readFile(path.join(portable.accountFolder(owner),'images','seed-photo.png')),png);
 });
+test('library reads and directory creation refuse redirected folders and path traversal',async t=>{
+ const f=await fixture(t);
+ await mkdir(f.directory);
+ await symlink(f.root,path.join(f.directory,'redirect'),'junction');
+ await assert.rejects(mediaPath(f.directory,'../app/seed.json'),/Media path/);
+ await assert.rejects(mediaPath(f.directory,'redirect/seed.json'),/Media path/);
+ await assert.rejects(mediaDirectory(f.directory,'redirect/new',true),/Media path/);
+ await assert.rejects(readFile(path.join(f.root,'new')),{code:'ENOENT'});
+ for(const directory of [f.root,f.dir,f.data,path.join(f.root,'photos')]){
+  await assert.rejects(imageLibrary({...f,env:{STYLEBYFIRE_IMAGE_DIR:directory}}),/separate folder/);
+ }
+});
+
 test('migration rejects conflicting images without deleting originals or changing configuration',async t=>{
  const f=await fixture(t),target=path.join(f.directory,'ClothingImages','Top','shirt.png');await mkdir(path.dirname(target),{recursive:true});await writeFile(target,'different');
  await assert.rejects(()=>migrateImageLibrary({...f,move:true,env:{}}),/different image/);

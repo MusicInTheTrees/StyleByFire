@@ -10,6 +10,7 @@ seed.json
 .env
 stylebyfire.local.json
 stylebyfire.local.json.tmp
+stylebyfire.local.json.*.tmp
 # Personal photographs and mannequin renders must stay out of application commits.
 *.[jJ][pP][gG]
 *.[jJ][pP][eE][gG]

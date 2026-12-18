@@ -18,7 +18,7 @@ const fixtureItem=(src,id='fixture')=>({id,name:'Corrected blue shirt',category:
 async function fixture(t,{port,legacy=false}={}){
  const dir=await mkdtemp(path.join(tmpdir(),'stylebyfire-test-')),project=path.join(dir,'project'),data=path.join(dir,'data');
  await mkdir(path.join(project,'app','thumbs'),{recursive:true});await mkdir(path.join(data,'images'),{recursive:true});
- for(const name of ['server.mjs','audio-library.mjs','image-sync.mjs','image-library.mjs','accounts.mjs','demo.mjs','demo-catalog.mjs','web-import.mjs','inventory.mjs','mannequin-store.mjs','mannequin-providers.mjs'])await copyFile(path.join(root,name),path.join(project,name));
+ for(const name of ['server.mjs','storage.mjs','audio-library.mjs','image-sync.mjs','image-library.mjs','accounts.mjs','demo.mjs','demo-catalog.mjs','web-import.mjs','inventory.mjs','mannequin-store.mjs','mannequin-providers.mjs'])await copyFile(path.join(root,name),path.join(project,name));
  await mkdir(path.join(data,'demo-photos'),{recursive:true});for(const entry of DEMO_CATALOG)await writeFile(path.join(data,'demo-photos',demoCacheName(entry)),png);
  await copyFile(path.join(root,'app','care.js'),path.join(project,'app','care.js'));
  await copyFile(path.join(root,'app','work.js'),path.join(project,'app','work.js'));
@@ -37,13 +37,49 @@ async function fixture(t,{port,legacy=false}={}){
   await writeFile(path.join(project,'seed.json'),JSON.stringify({items:[],reference:null,media:{'seed-fixture.png':'seed-photo.png'}}));
  }
  let child;const url=`http://127.0.0.1:${port}`;
- const start=async()=>{child=spawn(process.execPath,['server.mjs'],{cwd:project,env:{...process.env,PORT:String(port),STYLEBYFIRE_DATA_DIR:data},stdio:['ignore','pipe','pipe'],windowsHide:true});let output='';child.stderr.on('data',chunk=>output+=chunk);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Test server did not start. '+output)),10000);child.stdout.on('data',chunk=>{if(chunk.toString().includes('is ready')){clearTimeout(timer);resolve();}});child.on('exit',()=>{clearTimeout(timer);reject(Error(output));});child.on('error',error=>{clearTimeout(timer);reject(error);});});};
+ const start=async()=>{child=spawn(process.execPath,['server.mjs'],{cwd:project,env:{...process.env,STYLEBYFIRE_IMAGE_DIR:'',OPENAI_API_KEY:'',STYLEBYFIRE_COMFYUI_WORKFLOW:'',PORT:String(port),STYLEBYFIRE_DATA_DIR:data},stdio:['ignore','pipe','pipe'],windowsHide:true});let output='';child.stderr.on('data',chunk=>output+=chunk);await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Test server did not start. '+output)),10000);child.stdout.on('data',chunk=>{if(chunk.toString().includes('is ready')){clearTimeout(timer);resolve();}});child.on('exit',()=>{clearTimeout(timer);reject(Error(output));});child.on('error',error=>{clearTimeout(timer);reject(error);});});};
  const stop=async()=>{if(child&&child.exitCode===null){const exited=once(child,'exit');child.kill();await exited;}};
  t.after(async()=>{await stop();const resolved=path.resolve(dir);assert.ok(resolved.startsWith(path.resolve(tmpdir())+path.sep)&&path.basename(resolved).startsWith('stylebyfire-test-'));await rm(resolved,{recursive:true,force:true});});
  const request=async(route,{identity,method='GET',json,body,headers={}}={})=>fetch(url+route,{method,headers:{...(identity?{Cookie:identity.cookie,'X-StyleByFire-Account':identity.user.id}:{}),...(json?{'Content-Type':'application/json'}:{}),...headers},body:json?JSON.stringify(json):body});
  const authenticate=async(route,json)=>{const response=await request(route,{method:'POST',json});assert.ok(response.ok,await response.clone().text());const auth=await response.json();return {...auth,cookie:response.headers.get('set-cookie').split(';')[0],cookieHeader:response.headers.get('set-cookie')};};
  await start();return {project,data,legacyBytes,request,authenticate,start,stop};
 }
+
+test('stale writes cannot replace a newer wardrobe, even when queued together',async t=>{
+ const {request,authenticate}=await fixture(t,{port:4193});
+ const identity=await authenticate('/api/auth/register',{displayName:'Test',username:'test.owner',password:'temporary-test'});
+ const read=()=>request('/api/state',{identity});
+ const first=await read(),state=await first.json(),etag=first.headers.get('etag');
+ assert.match(etag,/^"[0-9a-f]{64}"$/);
+ const headers={'If-Match':etag};
+ const changes=await Promise.all(['one','two'].map(notes=>request('/api/state',{
+  identity,method:'PUT',headers,json:{...state,profile:{...state.profile,notes}}
+ })));
+ assert.deepEqual(changes.map(r=>r.status).sort(),[200,412]);
+ const saved=await read();
+ assert.equal(saved.headers.get('etag'),changes.find(r=>r.ok).headers.get('etag'));
+ assert.equal((await saved.json()).profile.notes,changes[0].ok?'one':'two');
+ assert.equal((await request('/api/inventory/refresh',{identity,method:'POST',headers})).status,412);
+});
+
+test('requests hide sensitive input and disk errors and reserve shutdown for the launcher',async t=>{
+ const {request,authenticate,data}=await fixture(t,{port:4194});
+ const response=await request('/api/auth/login',{method:'POST',body:'{"password":"private-test-value"'});
+ assert.equal(response.status,400);
+ assert.deepEqual(await response.json(),{error:'Invalid JSON request.'});
+ assert.equal((await request('/api/shutdown',{method:'POST'})).status,403);
+ const headers={'X-StyleByFire-Launcher':'stop'};
+ assert.equal((await request('/api/shutdown',{method:'POST',headers:{...headers,Origin:'http://127.0.0.1:4194'}})).status,403);
+ const identity=await authenticate('/api/auth/register',{displayName:'Test',username:'test.owner',password:'temporary-test'});
+ const root=await request('/');
+ assert.equal(root.headers.get('cross-origin-resource-policy'),'same-origin');
+ assert.match(root.headers.get('content-security-policy'),/form-action 'self'/);
+ await writeFile(path.join(data,'accounts',identity.user.id,'wardrobe.json'),'private-test-value');
+ const damaged=await request('/api/state',{identity});
+ assert.equal(damaged.status,500);
+ assert.doesNotMatch(await damaged.text(),/private-test-value|wardrobe\.json/);
+ assert.equal((await request('/api/shutdown',{method:'POST',headers})).status,200);
+});
 
 test('accounts preserve legacy corrections, isolate wardrobes and photos, and survive restart',async t=>{
  const f=await fixture(t,{port:4187,legacy:true}),{request,authenticate}=f;
@@ -56,6 +92,9 @@ test('accounts preserve legacy corrections, isolate wardrobes and photos, and su
  for(const route of ['/thumbs%5cseed-fixture.png','/thumbs./seed-fixture.png','/thumbs%20/seed-fixture.png'])assert.notEqual((await request(route)).status,200,route);
  assert.equal((await request('/api/auth',{headers:{Origin:'https://external.example'}})).status,403);
  const demo=await authenticate('/api/auth/demo');assert.equal(demo.user.displayName,'Jamie Demo');assert.equal(demo.user.isDemo,true);assert.equal(demo.needsSetup,true);assert.equal(demo.user.canRefreshInventory,false);
+ const providers=await (await request('/api/mannequin/providers',{identity:demo})).json();
+ assert.equal(providers.providers.find(p=>p.id==='openai').ready,false);
+ assert.match(providers.providers.find(p=>p.id==='openai').message,/original personal account/);
  assert.match(demo.cookieHeader,/HttpOnly/);assert.match(demo.cookieHeader,/SameSite=Strict/);
  const demoState=await (await request('/api/state',{identity:demo})).json();assert.equal(demoState.items.length,28);assert.deepEqual(new Set(demoState.items.filter(i=>i.category==='Accessories').map(accessoryType)),new Set(['tie','belt','glasses','earrings','necklace','brooch','watch','wristband','ring','wallet','scarf']));
  const demoPhoto=await request(demoState.items[0].src,{identity:demo});assert.equal(demoPhoto.status,200);assert.equal(demoPhoto.headers.get('cache-control'),'no-store');const demoBytes=Buffer.from(await demoPhoto.arrayBuffer());assert.deepEqual(demoBytes,png);

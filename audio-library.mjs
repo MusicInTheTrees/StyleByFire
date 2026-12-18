@@ -1,3 +1,4 @@
+import {mediaPath} from './image-library.mjs';
 import {readFile,realpath,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ export function validateAudioCatalog(catalog){
  return catalog;
 }
 export async function audioCatalog(directory){
- try{return validateAudioCatalog(JSON.parse(await readFile(path.join(directory,'library.json'),'utf8')));}
+ try{return validateAudioCatalog(JSON.parse(await readFile(await mediaPath(directory,'library.json',8*1024*1024),'utf8')));}
  catch(error){if(error.code==='ENOENT')return {version:1,tracks:[]};throw error;}
 }
 export async function audioFile(directory,track){

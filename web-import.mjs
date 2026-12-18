@@ -63,7 +63,7 @@ export function pinnedHttpsRequest(url,{address,signal}){
 export function imageExtension(bytes){
  if(bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)return 'jpg';
  if(bytes.length>=8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return 'png';
- if(bytes.length>=12&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP')return 'webp';
+ if(bytes.length>=12&&bytes.toString('latin1',0,4)==='RIFF'&&bytes.toString('latin1',8,12)==='WEBP')return 'webp';
  return null;
 }
 const contentHeader=(headers,name)=>String(headers[name]||headers[name.toLowerCase()]||'').toLowerCase();
@@ -118,7 +118,7 @@ export async function downloadImage(url,{download=safeDownload,deadline}={}){
 
 function decodeEntities(text){return String(text).replace(/&(#x[0-9a-f]+|#\d+|amp|quot|apos|lt|gt|nbsp);/gi,(match,entity)=>{if(entity[0]==='#'){const number=entity[1].toLowerCase()==='x'?parseInt(entity.slice(2),16):parseInt(entity.slice(1),10);return number>0&&number<=0x10ffff?String.fromCodePoint(number):'';}return ({amp:'&',quot:'"',apos:"'",lt:'<',gt:'>',nbsp:' '})[entity.toLowerCase()]||match;});}
 function plainText(value,limit){return typeof value==='string'?decodeEntities(value.replace(/<[^<>]*>/g,' ')).replace(/\s+/g,' ').trim().slice(0,limit):'';}
-function attributes(tag){const values={};for(const match of tag.matchAll(/([^\s=<>/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g))values[match[1].toLowerCase()]=decodeEntities(match[2]??match[3]??match[4]);return values;}
+function attributes(tag){const values=Object.create(null);for(const match of tag.matchAll(/(?:^|\s)([^\s=<>/]{1,128})\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g))values[match[1].toLowerCase()]=decodeEntities(match[2]??match[3]??match[4]);return values;}
 function imageValues(input){const images=[];let visited=0;function visit(value,depth=0){if(depth>20||visited++>1000||images.length>=100)return;if(typeof value==='string')images.push(value);else if(Array.isArray(value)){for(const child of value){visit(child,depth+1);if(visited>1000||images.length>=100)break;}}else if(value&&typeof value==='object')visit(value.contentUrl||value.url||value['@id'],depth+1);}visit(input);return images;}
 // A forward-only tag scan avoids quadratic regex retries on malformed pages.
 function* htmlElements(html,name,paired=false){
